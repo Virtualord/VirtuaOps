@@ -1,0 +1,35 @@
+{
+  "name": "@virtuaops/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --clear-screen=false src/index.ts",
+    "start": "tsx src/index.ts",
+    "build": "tsc --noEmit",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage"
+  },
+  "dependencies": {
+    "@langchain/core": "^1.5.2",
+    "@langchain/langgraph": "^1.7.7",
+    "@virtuaops/ai": "workspace:*",
+    "@virtuaops/config": "workspace:*",
+    "@virtuaops/database": "workspace:*",
+    "@virtuaops/queue": "workspace:*",
+    "@virtuaops/shared": "workspace:*",
+    "@virtuaops/storage": "workspace:*",
+    "bullmq": "^6.7.12",
+    "ioredis": "^6.1.1",
+    "pino": "^10.4.0",
+    "unpdf": "^2.2.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}
