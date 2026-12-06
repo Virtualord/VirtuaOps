@@ -1,0 +1,34 @@
+name: Deploy (manual)
+
+# This workflow is intentionally manual and read-only until AWS resources and an
+# OIDC role exist. It does not create paid infrastructure on its own.
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target environment
+        required: true
+        type: choice
+        options: [staging, production]
+      confirm:
+        description: Type "deploy" after confirming the target account and cost
+        required: true
+        type: string
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Confirm explicit authorization
+        if: ${{ inputs.confirm != 'deploy' }}
+        run: |
+          echo "Deployment not confirmed. Aborting."
+          exit 1
+      - name: Document the intentional boundary
+        run: |
+          echo "Container build/push/deploy steps require AWS_ROLE_ARN, ECR repositories,"
+          echo "ECS services and an approved deployment runbook. See docs/deployment/aws.md."

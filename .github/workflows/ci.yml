@@ -1,0 +1,95 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: '24'
+  DATABASE_URL: postgresql://virtuaops:virtuaops@localhost:5432/virtuaops?schema=public
+  REDIS_URL: redis://localhost:6379
+  AUTH_SECRET: ci-only-secret-that-is-at-least-32-bytes
+  AI_PROVIDER: mock
+  STORAGE_DRIVER: local
+  NEXT_PUBLIC_API_URL: http://localhost:4000/api/v1
+  NEXT_PUBLIC_SOCKET_URL: http://localhost:4000
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: virtuaops
+          POSTGRES_PASSWORD: virtuaops
+          POSTGRES_DB: virtuaops
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U virtuaops -d virtuaops"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.26.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma client and apply migrations
+        run: |
+          pnpm db:generate
+          pnpm --filter @virtuaops/database exec prisma migrate deploy
+          pnpm db:seed
+
+      - name: Formatting
+        run: pnpm format:check
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: TypeScript
+        run: pnpm typecheck
+
+      - name: Unit and integration tests
+        run: pnpm test
+
+      - name: Build
+        run: pnpm build
+
+      - name: Upload test artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: |
+            **/coverage
+            **/test-results
+          if-no-files-found: ignore
+          retention-days: 7
