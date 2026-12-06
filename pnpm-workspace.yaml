@@ -2,14 +2,16 @@ packages:
   - apps/*
   - packages/*
 
-onlyBuiltDependencies:
-  - '@prisma/client'
-  - '@prisma/engines'
-  - '@tailwindcss/oxide'
-  - argon2
-  - esbuild
-  - prisma
-  - sharp
+allowBuilds:
+  '@prisma/client': true
+  '@prisma/engines': true
+  '@tailwindcss/oxide': true
+  argon2: true
+  esbuild: true
+  msgpackr-extract: false
+  prisma: true
+  sharp: true
+  unrs-resolver: false
 
-ignoredBuiltDependencies:
-  - unrs-resolver
+minimumReleaseAgeExclude:
+  - jose@6.3.0
