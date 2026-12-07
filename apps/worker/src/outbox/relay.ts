@@ -102,19 +102,28 @@ async function routeEvent(event: ClaimedEvent): Promise<void> {
 }
 
 async function markPublished(id: string): Promise<void> {
-  await prisma.outboxEvent.update({
-    where: { id },
+  const updated = await prisma.outboxEvent.updateMany({
+    where: { id, status: 'PROCESSING' },
     data: { status: 'PUBLISHED', publishedAt: new Date(), lastError: null },
   });
+  if (updated.count === 0) {
+    // The row was deleted or reclaimed while this relay was working. Delivery is
+    // at-least-once and queue job ids are idempotent, so there is nothing to do.
+    logger.warn({ eventId: id }, 'outbox event disappeared before it was marked published');
+  }
 }
 
 async function markFailed(event: ClaimedEvent, error: unknown): Promise<void> {
   const message = error instanceof Error ? error.message : String(error);
   if (event.attempts >= MAX_ATTEMPTS) {
-    await prisma.outboxEvent.update({
-      where: { id: event.id },
+    const updated = await prisma.outboxEvent.updateMany({
+      where: { id: event.id, status: 'PROCESSING' },
       data: { status: 'FAILED', lastError: message.slice(0, 1_000) },
     });
+    if (updated.count === 0) {
+      logger.warn({ eventId: event.id }, 'outbox event disappeared before it was marked failed');
+      return;
+    }
     logger.error(
       { eventId: event.id, type: event.type, attempts: event.attempts },
       'outbox event exhausted retries',
@@ -123,17 +132,32 @@ async function markFailed(event: ClaimedEvent, error: unknown): Promise<void> {
   }
 
   const delaySeconds = Math.min(2 ** event.attempts, 60);
-  await prisma.outboxEvent.update({
-    where: { id: event.id },
+  const updated = await prisma.outboxEvent.updateMany({
+    where: { id: event.id, status: 'PROCESSING' },
     data: {
       status: 'PENDING',
       lastError: message.slice(0, 1_000),
       availableAt: new Date(Date.now() + delaySeconds * 1_000),
     },
   });
+  if (updated.count === 0) {
+    logger.warn({ eventId: event.id }, 'outbox event disappeared before it could be retried');
+  }
+}
+
+async function recoverStaleClaims(): Promise<void> {
+  // A worker crash after claiming a row would otherwise leave it PROCESSING
+  // forever. Claims reserve `availableAt` for five minutes; once that passes the
+  // event is eligible again. Delivery is at-least-once, and queue job ids make
+  // the resulting work idempotent.
+  await prisma.outboxEvent.updateMany({
+    where: { status: 'PROCESSING', availableAt: { lte: new Date() } },
+    data: { status: 'PENDING', lastError: 'Recovered a stale processing claim' },
+  });
 }
 
 export async function relayOutboxBatch(): Promise<number> {
+  await recoverStaleClaims();
   const events = await prisma.$queryRaw<ClaimedEvent[]>`
     WITH claimed AS (
       SELECT "id"
@@ -144,7 +168,10 @@ export async function relayOutboxBatch(): Promise<number> {
       FOR UPDATE SKIP LOCKED
     )
     UPDATE "OutboxEvent" AS o
-    SET "status" = 'PROCESSING', "attempts" = o."attempts" + 1
+    SET
+      "status" = 'PROCESSING',
+      "attempts" = o."attempts" + 1,
+      "availableAt" = NOW() + INTERVAL '5 minutes'
     FROM claimed
     WHERE o."id" = claimed."id"
     RETURNING
