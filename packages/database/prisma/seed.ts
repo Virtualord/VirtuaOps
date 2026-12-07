@@ -153,7 +153,7 @@ async function main(): Promise<void> {
         supportEmail: 'support@northstar.example',
         businessHours: 'Mon–Fri, 9:00–18:00 ET',
         aiInvestigationEnabled: true,
-        approvalThresholdCents: 5000,
+        approvalThresholdCents: 10_000,
       },
     },
   });

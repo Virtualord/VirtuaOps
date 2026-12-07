@@ -54,7 +54,7 @@ function buildTriageResult(context: TriageContext): TriageResult {
   const shipment = context.shipment;
   const firstNameValue = firstName(context.customer.name);
   const orderLabel = order?.orderNumber ?? 'this request';
-  const approvalThreshold = Math.max(context.organization.approvalThresholdCents, 10_000);
+  const approvalThreshold = context.organization.approvalThresholdCents;
 
   let action: TriageResult['recommendation']['action'] = 'SEND_RESPONSE';
   let approvalRequired = false;
