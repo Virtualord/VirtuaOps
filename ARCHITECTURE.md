@@ -18,7 +18,7 @@ VirtuaOps is a TypeScript monorepo for multi-tenant support operations with cont
       ┌─────────┴──────────┬──────────────────────┐
       ▼                    ▼                      ▼
 ┌─────────────┐     ┌─────────────┐       ┌──────────────┐
-│ web (SSR)   │     │ api         │◀─────▶│ mcp-server   │
+│ web         │     │ api         │◀─────▶│ mcp-server   │
 │ Next.js     │     │ Express 5   │  HTTP │ MCP SDK      │
 └─────────────┘     └──┬────┬──┬──┘       └──────┬───────┘
                        │    │  │                 │
@@ -31,8 +31,8 @@ VirtuaOps is a TypeScript monorepo for multi-tenant support operations with cont
               │             │               │
               │        ┌────▼─────────┐     │
               └────────▶ worker      │◀────┘
-                       │ LangGraph    │
-                       │ RAG · tools  │
+                       │ outbox relay │
+                       │ AI · RAG     │
                        └──────┬───────┘
                               │ HTTPS
                               ▼
@@ -44,9 +44,9 @@ VirtuaOps is a TypeScript monorepo for multi-tenant support operations with cont
 | Unit | Responsibility | Scale profile |
 | --- | --- | --- |
 | `apps/web` | UI, SSR shell, client data fetching | Stateless, CDN/edge friendly |
-| `apps/api` | HTTP API, auth, tenant authorization, business writes, Socket.IO gateway, outbox relay | Stateless; scale horizontally behind ALB, Redis adapter for sockets |
+| `apps/api` | HTTP API, auth, tenant authorization, business writes, Socket.IO gateway | Stateless; scale horizontally behind ALB, Redis adapter for sockets |
 | `apps/worker` | BullMQ consumers, AI workflow, retrieval, document extraction/embedding, notifications | Scale by queue depth; no inbound public traffic |
-| `apps/mcp-server` | External MCP tools over Streamable HTTP using the internal API/service contracts | Separate auth boundary, low concurrency |
+| `apps/mcp-server` | External MCP tools over stdio or Streamable HTTP, signed in as a real member through the public API | Separate process and token boundary, low concurrency |
 | `packages/database` | Prisma schema, generated client, migrations, seed | Library |
 | `packages/shared` | Domain enums, permissions, types, errors, formatting | Library |
 | `packages/validation` | Shared Zod request/response schemas | Library |
@@ -58,8 +58,8 @@ VirtuaOps is a TypeScript monorepo for multi-tenant support operations with cont
 - **[ADR-0002](./docs/decisions/0002-postgresql-pgvector.md):** PostgreSQL + pgvector instead of a separate vector database. Tenant filtering and relational truth stay in one system.
 - **[ADR-0003](./docs/decisions/0003-bullmq-and-outbox.md):** BullMQ for work distribution; transactional outbox for reliable event creation.
 - **[ADR-0004](./docs/decisions/0004-tenant-isolation.md):** every query is scoped in application code, membership is verified per request, and RLS is available as defence in depth.
-- **[ADR-0005](./docs/decisions/0005-ai-tool-safety.md):** model output is untrusted input. Tools validate with Zod and re-authorize on the server.
-- **[ADR-0006](./docs/decisions/0006-approval-workflow.md):** approvals are durable rows; workflow resumption is idempotent.
+- **[ADR-0005](./docs/decisions/0005-ai-tool-safety.md):** model output is untrusted input; the current workflow validates a triage object, and any future model-invoked tool must re-authorize on the server.
+- **[ADR-0006](./docs/decisions/0006-approval-workflow.md):** approvals are durable rows and execution is idempotent; the graph itself is not resumed after a decision.
 - **[ADR-0007](./docs/decisions/0007-nvidia-nemotron.md):** provider adapter around the OpenAI-compatible NVIDIA API with bounded retries and a deterministic mock.
 - **[ADR-0008](./docs/decisions/0008-deployment-topology.md):** ECS/Fargate with RDS, ElastiCache, S3 and ALB.
 
@@ -110,7 +110,7 @@ List endpoints accept `page`, `pageSize` (max 100), `sort`, `order`, filters. Re
 }
 ```
 
-Cursor pagination is used for high-frequency message feeds.
+Cursor pagination is not implemented; message endpoints return the latest 300 messages for a ticket.
 
 ## 4. Authentication and tenancy
 
@@ -119,7 +119,7 @@ Cursor pagination is used for high-frequency message feeds.
 - Access tokens are short-lived JWTs (15 min), signed with HS256 using a 48-byte secret. They carry only `sub`, `typ`, `iat`, `exp`, `jti`.
 - Refresh tokens are 32 random bytes, sent as an opaque `HttpOnly` cookie, and stored as SHA-256 hashes. Rotation creates a new token in the same family. Reuse of a rotated token revokes the whole family.
 - Cookies are `HttpOnly`, `SameSite=Lax`, `Secure` in production. CSRF uses the double-submit pattern: a random CSRF cookie plus `x-csrf-token` header on every mutation.
-- Roles: `OWNER`, `ADMIN`, `MANAGER`, `AGENT`, `VIEWER`. Permissions are declared centrally in `packages/shared`; routes call `authorize(permission)` rather than checking raw roles.
+- Roles: `OWNER`, `ADMIN`, `MANAGER`, `AGENT`, `VIEWER`. Permissions are declared centrally in `packages/shared`; routes call `requirePermission(permission)` rather than checking raw roles.
 - Invitations store token hashes, expire, and are accepted only when the authenticated email matches.
 
 ### Tenant isolation layers
@@ -129,7 +129,7 @@ Cursor pagination is used for high-frequency message feeds.
 3. **Service scoping:** every Prisma query for a tenant-owned entity includes `organizationId` in the `where` clause or relation filter. Repository helpers never accept an unscoped `id` alone.
 4. **Database constraints:** composite uniques include `organizationId`; foreign relations are validated in service transactions.
 5. **Tests:** cross-tenant integration suites create two organizations and assert every major resource returns `404`/empty for the other tenant.
-6. **Defence in depth:** optional PostgreSQL RLS policies keyed on `app.organization_id`; documented in `docs/database/tenant-isolation.md`.
+6. **Defence in depth:** optional PostgreSQL RLS policies keyed on `app.organization_id`; application-level scoping remains the enforced boundary in this build (see [SECURITY.md](./SECURITY.md)).
 
 ## 5. Database
 
@@ -160,19 +160,18 @@ BEGIN
 COMMIT
 ```
 
-A relay in the API/worker claims eligible rows with `FOR UPDATE SKIP LOCKED`, publishes to BullMQ, and marks them published. At-least-once delivery is assumed. Consumers use database-backed idempotency keys / unique side-effect constraints so a redelivery cannot duplicate an external action.
+A single worker relay claims eligible rows with `FOR UPDATE SKIP LOCKED`, publishes the real-time signal to Redis, enqueues the corresponding BullMQ job, and marks the row published. At-least-once delivery is assumed. Consumers use database-backed idempotency keys / unique side-effect constraints so a redelivery cannot duplicate an action. A stale `PROCESSING` claim is returned to `PENDING` after its five-minute reservation expires.
 
 Queues:
 
 | Queue | Jobs | Retry policy |
 | --- | --- | --- |
-| `ticket-processing` | first response, SLA checks | exponential, 5 attempts |
-| `ai-workflows` | start/resume/cancel investigation | exponential, 3 attempts, jitter |
-| `document-ingestion` | extract, chunk, embed, index | exponential, 4 attempts |
-| `notifications` | in-app / email fan-out | exponential, 5 attempts |
-| `analytics` | daily rollups | exponential, 3 attempts |
+| `ai-workflows` | investigation, approval-decision | 3 attempts, exponential 5s backoff, failed jobs retained |
+| `document-ingestion` | extract, chunk, embed, index | 3 attempts, exponential 5s backoff, failed jobs retained |
+| `notifications` | in-app notification delivery | 2 attempts, fixed 2s backoff |
+| `ticket-processing` | reserved name only; no producer or consumer yet | — |
 
-Failed jobs after retries move to a dead-letter queue (`<queue>:dead`) with the original job ID, attempts, error, and payload. Operators can inspect and replay them with isolated authorization.
+Outbox events retry with exponential backoff up to eight attempts, then become `FAILED` for inspection. Failed BullMQ jobs are retained in each queue's failed set; they are not moved to a separate dead-letter queue and there is no admin replay UI yet. Operators inspect and requeue them deliberately.
 
 Graceful shutdown stops accepting jobs, waits for in-flight work up to a deadline, then closes Redis/Prisma connections.
 
@@ -182,41 +181,38 @@ Graceful shutdown stops accepting jobs, waits for in-flight work up to a deadlin
 Ticket created / manually requested
         │
         ▼
-Enqueue ai-workflows { runId, ticketId, organizationId, attempt }
+POST investigate ── AIRun(QUEUED) + OutboxEvent in one transaction
         │
         ▼
-LangGraph state ── checkpoint after each node
-   classifyTicket
-   retrieveKnowledge (tenant-filtered hybrid retrieval)
-   investigateOrder (validated read tools)
-   analyzeIssue
-   proposeResolution
-   ┌──────────────────────────┐
-   │ approval required?        │
-   │  no → generateResponse    │
-   │  yes → interrupt          │
-   └────────────┬─────────────┘
-                │ durable approval record
-                ▼
-       Human approve / reject
-                │
-                ▼
-    enqueue resume with approvalId
-   executeAction (independent server authorization, idempotent)
-   generateResponse
-   updateTicket
+Worker outbox relay ── ai-workflows job (idempotent job id)
         │
         ▼
-   Audit + realtime + notification
+LangGraph ── load_ticket_context
+          ── retrieve_policy
+          ── analyze_ticket (Zod-validated triage object)
+        │
+        ▼
+Transaction: ticket state · internal AI message · run/checkpoints
+             approval? · notifications · audit · outbox events
+        │
+        ├── no approval needed ──▶ COMPLETED
+        └── approval needed ─────▶ WAITING_FOR_APPROVAL
+                                      │
+                                      ▼
+                              Human approve / reject
+                                      │
+                                      ▼
+                         approval-decision job (separate executor)
+                         APPROVED → EXECUTING → EXECUTED | FAILED
 ```
 
-- **Checkpoints** store serialized workflow state in PostgreSQL by stable `thread_id = ai-run:<id>`.
-- **Resumption** is keyed by approval and is safe against duplicate enqueue. Approval transitions use conditional updates (`PENDING → EXECUTING`), so only one executor proceeds.
-- **Model boundary:** the provider returns text/tool calls. Structured data is parsed and validated with Zod. Invalid arguments are rejected and retried a bounded number of times with a corrective instruction; they are never executed.
-- **Prompt injection:** knowledge text is evidence, not instruction. Node prompts wrap retrieved content in explicit data boundaries and prohibit following embedded instructions.
-- **Privacy:** audit rows store action summaries, decisions, source IDs and metrics—not hidden reasoning traces, full prompts, or provider payloads. Optional debug prompt logging is disabled by default and never includes secrets.
+- **Checkpoints** are compact JSON summaries written to `AICheckpoint` after each graph node. `AIRun.currentStep` mirrors the latest node. They are VirtuaOps' own audit trail, not a LangGraph checkpointer; the graph is not resumed from them.
+- **Approval execution** runs outside the graph. A human decision inserts an outbox event; the worker claims the approval with a conditional status update and records an internal demo execution, message, `ToolExecution`, audit row and notification in one transaction.
+- **Model boundary:** the provider receives a server-assembled `TriageContext` and must return the strict `triageResultSchema` object. There is no general model-selected tool loop. Invalid output is rejected after bounded correction attempts and never executed.
+- **Prompt injection:** knowledge text is evidence, not instruction. The prompt labels retrieved and customer content as untrusted data and prohibits following embedded instructions.
+- **Privacy:** audit rows store action summaries, decisions, source IDs and metrics—not hidden reasoning traces, full prompts, or provider payloads. Prompt logging is not wired to storage.
 
-See [docs/ai-workflows](./docs/ai-workflows) and the provider at `apps/worker/src/ai/providers/nvidia.provider.ts`.
+See [docs/ai-workflows](./docs/ai-workflows) and the provider at `packages/ai/src/providers/nvidia.ts`.
 
 ## 8. RAG pipeline
 
@@ -226,15 +222,15 @@ Upload (PDF/TXT/MD)  →  object storage
        →  text extraction  →  normalization  →  chunks with heading context
        →  embedding provider (configurable, independent of chat model)
        →  DocumentChunk + vector(1536) + organizationId
-       →  retrieval: cosine similarity + keyword score + recency, tenant-filtered
+       →  retrieval: cosine similarity, tenant-filtered
        →  citations (document title, chunk index, excerpt)
 ```
 
 - Ingestion status is explicit: `UPLOADED → PROCESSING → READY | FAILED`, with retryable failures and error details.
-- Document updates create a new version; old chunks are removed transactionally when the new version is indexed.
+- Re-uploading a policy creates a separate `KnowledgeDocument`; the schema's `version` field exists, but there is no version-update workflow yet.
 - Retrieval always includes `organizationId = $tenant` in SQL. The embedding is generated from a provider interface and can be changed without changing the agent.
 - A deterministic local hash embedding allows offline development and CI; it is clearly not semantic-quality and is not used to claim evaluation metrics.
-- Retrieval evaluation scenarios are maintained separately from production seed data.
+- Retrieval returns only chunks with a non-null embedding; there is no keyword fallback in the current implementation.
 
 ## 9. Real time
 
@@ -244,22 +240,30 @@ Redis adapter is enabled when `REDIS_URL` is set and multiple API instances are 
 
 ## 10. MCP server
 
-The MCP server is a separate process using the official TypeScript SDK and Streamable HTTP. It exposes a narrow read/write tool surface (`get_ticket`, `get_customer_details`, `get_order_details`, `get_shipment_status`, `search_knowledge_base`, `create_ticket`). Authentication is a bearer token mapped to a user and organization with explicit scopes. All calls re-enter the same authorization and audit services; the MCP layer is not a bypass.
+`apps/mcp-server` is a separate process using the official TypeScript SDK. It supports **stdio** for local agent clients and **Streamable HTTP** (stateless mode) for shared deployments. HTTP binds to loopback by default and requires a bearer token for any non-loopback bind; `GET /health` is unauthenticated.
+
+Unlike the original design sketch, MCP does not receive a separate scope-mapped service token. It authenticates as a real workspace member over the public API: it performs the CSRF bootstrap, password sign-in, refresh rotation and organization scoping exactly as the web client does. Every write therefore passes the same permission checks, optimistic concurrency and audit trail, and appears in the real-time stream. `MCP_ORGANIZATION_ID` pins the tenant; `MCP_ALLOW_WRITES=false` removes write capability entirely.
+
+The surface is intentionally narrow and operational: workspace context, tickets, customers, orders, approvals (read-only), AI runs, knowledge search and analytics, plus customer/ticket creation, messages, status transitions and investigations. **Approval decisions are not exposed**: an autonomous client must never be able to approve the action it proposed. Tool output reports durable state, never hidden reasoning, and the prompt instructs clients not to claim an external refund or carrier action occurred.
+
+See [docs/api/mcp.md](./docs/api/mcp.md) for configuration, tools and client examples.
 
 ## 11. Observability
 
-- Structured JSON logs (Pino) with request ID, user ID, organization ID, route, status, duration. Secrets and tokens are redacted.
-- OpenTelemetry traces across API → BullMQ → worker → provider, with job and workflow attributes. Export is opt-in via OTLP.
-- Queue metrics: depth, failures, retries, dead-letter count, job duration.
-- Business metrics: AI run completion, approval latency, tool failure rate, retrieval usage, ticket SLA breaches.
+- Structured JSON logs (Pino) with request ID, user ID, organization ID, route, status and duration. Secrets and tokens are redacted.
+- Durable business state is the primary audit surface: `AIRun`, `AICheckpoint`, `ToolExecution`, `Approval`, `AuditLog` and `OutboxEvent` expose what happened without storing hidden reasoning.
+- Queue depth, failures and retries can be inspected in Redis/BullMQ; there is no metrics dashboard or alerting implementation yet.
 - Health endpoints: `/health/live` (process), `/health/ready` (database + Redis), `/health/version`.
+- OpenTelemetry is **not wired**. `OTEL_ENABLED`, `OTEL_SERVICE_NAME` and `OTEL_EXPORTER_OTLP_ENDPOINT` are reserved configuration only.
 
 ## 12. Deployment
 
-Docker Compose runs web, api, worker, MCP, PostgreSQL (pgvector image), Redis, and MinIO locally. AWS uses ECS/Fargate services behind an ALB, RDS PostgreSQL with pgvector, ElastiCache Redis, S3, Secrets Manager, ECR and CloudWatch. Migrations run as a one-off ECS task before service rollout. No cloud resources are created by this repository without explicit authorization. See [docs/deployment](./docs/deployment) and [ADR-0008](./docs/decisions/0008-deployment-topology.md).
+Docker Compose runs web, api, worker, MCP, PostgreSQL (pgvector image) and Redis locally; the MCP and seed services are optional profiles. The AWS target is ECS/Fargate behind an ALB, RDS PostgreSQL with pgvector, ElastiCache Redis, S3, Secrets Manager, ECR and CloudWatch, with migrations as a one-off ECS task. **No AWS resources or infrastructure-as-code are included or deployed by this repository.** See [docs/deployment](./docs/deployment) and [ADR-0008](./docs/decisions/0008-deployment-topology.md).
 
 ## 13. Known boundaries
 
 - The AI provider is configured for NVIDIA Nemotron through an OpenAI-compatible API. Hosted inference requires an API key and network access; automated tests use the deterministic mock.
+- The workflow records durable checkpoints in `AICheckpoint` and uses LangGraph for orchestration, but does not configure a LangGraph checkpointer or resume a graph from a checkpoint. Approval execution is a separate durable step.
 - PostgreSQL RLS is documented and can be layered in; application-level scoping is the primary enforced boundary in the current implementation.
-- AWS assets are production-shaped infrastructure definitions, not deployed environments.
+- AWS assets are documented targets, not deployed environments. Docker images and Compose have not been executed in the development environment because Docker is unavailable.
+- Payment, carrier and email integrations are not connected. Approved actions are recorded as internal demo executions with `externalSideEffect: false`.

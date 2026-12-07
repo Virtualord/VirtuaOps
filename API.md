@@ -1,6 +1,6 @@
 # API
 
-Base path: `/api/v1`. Interactive OpenAPI documentation is served at `/api/v1/docs` when the API is running, with the raw document at `/api/v1/openapi.json`.
+Base path: `/api/v1`. When the API is running, a route index is served at `/docs` and the OpenAPI 3.1 document at `/openapi.json` (both at the server root, not under `/api/v1`).
 
 All tenant-scoped routes are nested under `/organizations/:organizationId`. The API resolves the caller's active membership for that organization on every request.
 
@@ -93,7 +93,7 @@ Approval decision endpoints require `approvals:decide` (OWNER, ADMIN, MANAGER) a
 | Method | Path | Description |
 | --- | --- | --- |
 | GET | `/organizations/:id/ai-runs` | Filter by status/ticket |
-| GET | `/organizations/:id/ai-runs/:runId` | Steps, tool calls, approval link, summary |
+| GET | `/organizations/:id/ai-runs/:runId` | Steps, checkpoints, tool executions, approval link, summary |
 
 Prompts and hidden reasoning are not returned.
 
@@ -129,10 +129,21 @@ Prompts and hidden reasoning are not returned.
 | GET | `/health/ready` | PostgreSQL and Redis readiness |
 | GET | `/health/version` | Version and git SHA |
 | GET | `/openapi.json` | OpenAPI 3.1 document |
-| GET | `/docs` | Swagger UI |
+| GET | `/docs` | Human-readable route index |
 
 ## Socket.IO
 
 Connect with credentials to `NEXT_PUBLIC_SOCKET_URL`. Handshake authentication uses the access cookie. The server verifies membership before joining `org:<organizationId>`. Client emits `organization:subscribe` with the active organization ID; server re-verifies.
 
 Server events: `ticket.created`, `ticket.updated`, `ticket.assigned`, `message.created`, `ai.run.started`, `ai.run.progress`, `ai.run.completed`, `ai.run.failed`, `approval.pending`, `approval.approved`, `approval.rejected`, `notification.created`.
+
+## MCP server
+
+The MCP process is not part of `/api/v1`; it calls the API as an authenticated member. See [docs/api/mcp.md](./docs/api/mcp.md). In short:
+
+- `MCP_TRANSPORT=stdio` (default) or `http`.
+- HTTP listens on `MCP_HOST:MCP_PORT` (default `127.0.0.1:4100`) at `/mcp`, with `GET /health`.
+- `MCP_API_TOKEN` is mandatory for non-loopback binds and is checked as `Authorization: Bearer`.
+- `MCP_EMAIL`/`MCP_PASSWORD` identify a real workspace member; `MCP_ORGANIZATION_ID` pins the tenant.
+- `MCP_ALLOW_WRITES=false` exposes only read tools.
+- Approval decisions (`approve`/`reject`) are intentionally absent.

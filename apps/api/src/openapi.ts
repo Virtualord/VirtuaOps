@@ -319,7 +319,7 @@ export const openApiDocument = {
       get: operation('AI runs', 'List investigations'),
     },
     '/organizations/{organizationId}/ai-runs/{runId}': {
-      get: operation('AI runs', 'Investigation steps, tool calls and approvals', {
+      get: operation('AI runs', 'Investigation steps, tool executions and approvals', {
         parameters: [{ name: 'runId', in: 'path', required: true, schema: { type: 'string' } }],
       }),
     },

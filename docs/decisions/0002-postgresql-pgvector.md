@@ -9,7 +9,7 @@ The business data model is highly relational: organizations own customers, custo
 
 ## Decision
 
-Use PostgreSQL as the single source of truth and pgvector for document chunk embeddings. Embeddings live in a `vector(1536)` column on `DocumentChunk`. Retrieval uses cosine distance with an explicit organization filter. Keyword fallback is used when embeddings are unavailable in local development.
+Use PostgreSQL as the single source of truth and pgvector for document chunk embeddings. Embeddings live in a `vector(1536)` column on `DocumentChunk`. Retrieval uses cosine distance with an explicit organization filter; chunks without an embedding are excluded. There is no keyword fallback in the current implementation.
 
 ## Consequences
 

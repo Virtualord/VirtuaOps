@@ -5,13 +5,13 @@
 
 ## Context
 
-VirtuaOps targets NVIDIA Nemotron through NVIDIA's hosted OpenAI-compatible inference API. The exact model, parameter ranges and tool-calling behavior may change. Local development and CI cannot depend on a paid external key. Chat and embeddings have different providers and lifecycles.
+VirtuaOps targets NVIDIA Nemotron through NVIDIA's hosted OpenAI-compatible inference API. The exact model, parameter ranges and response behavior may change. Local development and CI cannot depend on a paid external key. Chat and embeddings have different providers and lifecycles.
 
 ## Decision
 
-Define a narrow `AIProvider` interface for chat/tool generation. Implement:
+Define a narrow `AIProvider` interface for structured generation (`generateObject`) and text generation (`generateText`). Implement:
 
-- `NvidiaProvider` using the OpenAI SDK with a configurable `NVIDIA_BASE_URL`, model, timeout and bounded retries. It handles rate limits, outages and malformed responses.
+- `NVIDIAProvider` using `fetch` against the OpenAI-compatible chat-completions endpoint, with a configurable `NVIDIA_BASE_URL`, model, timeout and bounded retries. It handles rate limits, outages and malformed responses.
 - `MockProvider` returning deterministic, scenario-specific output for local development and CI.
 
 Validate all structured output with Zod. Do not rely on native structured outputs or expose hidden reasoning. Keep embedding generation behind a separate `EmbeddingProvider` interface with a local deterministic hash implementation for development and an NVIDIA-compatible implementation for configured environments.

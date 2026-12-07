@@ -21,7 +21,7 @@ Target:
 - One-off ECS migration task before rollout.
 - GitHub Actions OIDC role for build/push/deploy; no long-lived AWS keys.
 
-CloudFormation/Terraform assets are maintained as deployment references only. Applying them requires explicit human approval and a target account.
+CloudFormation/Terraform assets are **not included yet**. The target is documented in [docs/deployment/aws.md](../deployment/aws.md); adding infrastructure code and applying it requires explicit human approval and a target account.
 
 ## Consequences
 

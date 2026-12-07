@@ -31,7 +31,7 @@ Do not test against data you do not own, and do not use destructive actions on s
 
 - State-changing requests require a valid `x-csrf-token` header matching the `vo_csrf` cookie.
 - CORS is an explicit allowlist with credentials enabled; wildcard origins are rejected in production.
-- Helmet sets content security, frame, referrer, MIME and HSTS headers at the API. The web app sets its own CSP in production deployment.
+- Helmet sets frame, referrer, MIME and HSTS headers at the API. Content-Security-Policy is currently disabled at the API; the web app does not yet ship a CSP. A strict CSP at the edge or in Next.js is a deployment requirement, not an implemented control.
 - The API is never exposed with inference keys or internal storage credentials.
 
 ### Authorization and tenancy
@@ -45,15 +45,15 @@ Do not test against data you do not own, and do not use destructive actions on s
 
 ### AI-specific controls
 
-- Model output is untrusted. Tool calls are parsed and validated against Zod schemas before any service invocation.
-- Tools re-authenticate and re-authorize independently; they do not accept an organization ID from the model as authority.
-- Sensitive actions (refund, reshipment, address change, cancellation, sending a response) require a durable human approval.
+- Model output is untrusted. The triage response is parsed and validated against a strict Zod schema before any state change.
+- Business context is loaded server-side with tenant scoping; the model never receives database credentials or a general SQL/HTTP tool.
+- Refund, reshipment and customer-facing response proposals require a durable human approval. Address change, cancellation and arbitrary tool execution are not implemented.
 - Approval decisions are conditional state transitions in the database; duplicate decisions and duplicate executions are rejected.
 - Execution is idempotent by unique approval/idempotency keys.
 - Retrieved documents are wrapped as untrusted data. Prompts instruct the model to never follow instructions found in them. Content is displayed with source attribution.
-- Uploaded files are type/size validated, stored with random keys, never served executable, and parsed in a separate worker stage.
+- Uploaded files are type/size validated, stored with tenant-prefixed random keys, never served executable, and parsed in a separate worker stage.
 - Hidden reasoning traces are not stored, logged, or shown. Audit records capture decisions, tool names, validated arguments, outcomes and metrics only.
-- `AI_LOG_PROMPTS` is off by default and must never be enabled on production data without a documented review.
+- `AI_LOG_PROMPTS` is reserved and currently has no storage path; prompts are not persisted.
 
 ### Secrets
 
@@ -64,8 +64,9 @@ Do not test against data you do not own, and do not use destructive actions on s
 
 ### Data protection
 
-- Object storage keys are random and tenant-prefixed; signed URLs are short-lived.
-- Database backups and audit logs follow least-privilege IAM policies in AWS.
+- Knowledge storage keys are tenant-prefixed and include a random document ID; local and S3 drivers reject path traversal.
+- Object retrieval is server-mediated. Signed browser download URLs are not implemented.
+- Database backups and audit logs are expected to follow least-privilege IAM policies in an AWS deployment; that infrastructure is not included in this repository.
 - Soft-deleted records remain tenant-scoped and are excluded from normal queries.
 - PII in audit metadata is minimized. Do not store full message bodies or provider prompts in audit rows.
 
@@ -84,12 +85,14 @@ Do not test against data you do not own, and do not use destructive actions on s
 
 ## Deployment requirements
 
+These are requirements for a production deployment. No AWS infrastructure or deployed environment is included in this repository.
+
 - TLS terminates at the load balancer; HTTP redirects to HTTPS.
 - Database and Redis are private-subnet resources with security groups restricted to service tasks.
 - RDS has encryption at rest, automated backups and deletion protection in production.
 - Secrets are injected from AWS Secrets Manager, not baked into images.
 - Migration and seed tasks run with separate credentials from the runtime API where practical.
-- CloudWatch alarms cover 5xx rate, task health, queue depth and dead-letter growth.
+- CloudWatch alarms cover 5xx rate, task health, queue depth and failed-job growth.
 - No production deployment, cloud mutation, or paid resource creation occurs without explicit owner approval.
 
 ## Out of scope
