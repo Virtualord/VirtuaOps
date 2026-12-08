@@ -25,6 +25,7 @@
     "@radix-ui/react-tabs": "^1.2.2",
     "@radix-ui/react-tooltip": "^1.4.2",
     "@tanstack/react-query": "^5.108.5",
+    "@virtuaops/config": "workspace:*",
     "@virtuaops/shared": "workspace:*",
     "@virtuaops/validation": "workspace:*",
     "class-variance-authority": "^0.7.1",
