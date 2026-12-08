@@ -13,23 +13,25 @@ Readiness must show PostgreSQL and Redis as `ok`. A `503` means the API will fai
 
 ## Local network access (development)
 
-The web app and API listen on all interfaces, but browser clients must be given URLs they can reach. Replace the localhost values in the repository `.env` and restart the stack:
+The web app and API listen on all interfaces, but browser clients must be given URLs they can reach. Keep the public URLs on loopback and point the server-side URLs at the LAN address, then restart the stack:
 
 ```dotenv
 WEB_URL=http://192.168.1.50:3000
 API_URL=http://192.168.1.50:4000
-NEXT_PUBLIC_API_URL=http://192.168.1.50:4000/api/v1
-NEXT_PUBLIC_SOCKET_URL=http://192.168.1.50:4000
+NEXT_PUBLIC_API_URL=http://localhost:4000/api/v1
+NEXT_PUBLIC_SOCKET_URL=http://localhost:4000
 ```
 
-`next.config.ts` loads the repository `.env` so the `NEXT_PUBLIC_*` values are inlined for LAN clients. Allow both ports through the host firewall, scoped to the local subnet:
+`next.config.ts` loads the repository `.env` so these values are available during the Next build. In the browser, `resolveServiceUrl` replaces a loopback API/socket hostname with the hostname that served the page. That keeps `localhost` and the LAN address working with the same cookies, CSRF token and configuration. `WEB_URL` and `API_URL` must use the LAN address so CORS, invitation links and the dev-origin allowlist are correct.
+
+Allow both ports through the host firewall, scoped to the local subnet:
 
 ```bash
 sudo ufw allow from 192.168.1.0/24 to any port 3000 proto tcp comment 'VirtuaOps web dev'
 sudo ufw allow from 192.168.1.0/24 to any port 4000 proto tcp comment 'VirtuaOps API dev'
 ```
 
-Then open `http://<lan-ip>:3000` from another device on the same network. Use the LAN URL on the host machine too: while these values are set, opening the app via `localhost` would make API requests cross-site, so cookie authentication would fail. `COOKIE_SECURE` must remain `false` for plain HTTP development; production deployments require HTTPS and browser-reachable URLs baked at build time (see `docs/deployment/docker.md`).
+Then open `http://<lan-ip>:3000` from another device on the same network. Both `http://localhost:3000` and `http://<lan-ip>:3000` work on the host. `COOKIE_SECURE` must remain `false` for plain HTTP development; production deployments require HTTPS and browser-reachable URLs baked at build time (see `docs/deployment/docker.md`).
 
 ## Stuck or failed AI run
 

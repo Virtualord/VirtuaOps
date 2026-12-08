@@ -1,7 +1,9 @@
+import { resolveServiceUrl } from './service-url';
 import type { ApiData, ApiList, Session } from './types';
 
-export const API_URL =
-  process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, '') ?? 'http://localhost:4000/api/v1';
+export const API_URL = resolveServiceUrl(
+  process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api/v1',
+);
 
 export class ApiError extends Error {
   readonly status: number;

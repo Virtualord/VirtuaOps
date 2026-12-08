@@ -5,9 +5,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { io, type Socket } from 'socket.io-client';
+import { resolveServiceUrl } from '@/lib/service-url';
 import { useWorkspace } from './workspace-provider';
 
-const SOCKET_URL = process.env.NEXT_PUBLIC_SOCKET_URL ?? 'http://localhost:4000';
+const SOCKET_URL = resolveServiceUrl(process.env.NEXT_PUBLIC_SOCKET_URL ?? 'http://localhost:4000');
 
 export function SocketProvider({ children }: { children: React.ReactNode }) {
   const { organizationId } = useWorkspace();
