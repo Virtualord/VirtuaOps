@@ -5,51 +5,51 @@ import { MockAIProvider } from './providers/mock';
 import { triageResultSchema, type TriageContext } from './triage';
 
 const baseContext: TriageContext = {
-  organization: { name: 'Northstar Supply Co.', approvalThresholdCents: 10_000 },
+  organization: { name: 'Narmada Home & Living', approvalThreshold: '5000.00', currency: 'INR' },
   ticket: {
-    number: 1024,
-    subject: "My order ORD-1024 hasn't arrived",
-    description: 'My suitcase was supposed to arrive yesterday and tracking has not moved.',
+    number: 1006,
+    subject: "My order NAR-1093 hasn't arrived",
+    description: 'The side tables were supposed to arrive yesterday and tracking has not moved.',
     category: 'DELIVERY_ISSUE',
     priority: 'HIGH',
     createdAt: new Date('2026-12-05T10:00:00Z').toISOString(),
     messages: [
       {
         authorType: 'CUSTOMER',
-        body: 'I leave Friday and really need the suitcase. This is unacceptable.',
+        body: 'We open the homestay this weekend and really need the tables. This is unacceptable.',
         createdAt: new Date('2026-12-05T10:00:00Z').toISOString(),
       },
     ],
   },
   customer: {
-    name: 'Amara Okafor',
-    email: 'amara.okafor@example.com',
+    name: 'Meenal Bansal',
+    email: 'meenal.bansal@example.com',
     status: 'VIP',
     tags: ['high-value'],
   },
   order: {
-    orderNumber: 'ORD-1024',
+    orderNumber: 'NAR-1093',
     status: 'SHIPPED',
-    totalCents: 24_900,
-    currency: 'USD',
+    total: '13798.00',
+    currency: 'INR',
     placedAt: new Date('2026-12-01T10:00:00Z').toISOString(),
     items: [
-      { name: 'Nimbus Carry-On 20"', sku: 'NS-LUG-020', quantity: 1, unitPriceCents: 24_900 },
+      { name: 'Mango Wood Side Table', sku: 'NAR-TABL-03', quantity: 2, unitPrice: '6899.00' },
     ],
-    shippingAddress: { city: 'San Francisco', region: 'CA' },
+    shippingAddress: { city: 'Bhopal', state: 'Madhya Pradesh', pinCode: '462013', country: 'IN' },
     notes: null,
   },
   shipment: {
-    carrier: 'FedEx',
-    trackingNumber: 'FX-7712-1190',
+    carrier: 'Blue Dart',
+    trackingNumber: 'DEMO-TRACK-NAR-00003',
     status: 'IN_TRANSIT',
     estimatedDeliveryAt: new Date('2026-12-04T10:00:00Z').toISOString(),
-    lastLocation: 'Sacramento, CA',
+    lastLocation: 'Nashik, Maharashtra',
     latestEvents: [
       {
         at: new Date('2026-12-05T08:00:00Z').toISOString(),
         label: 'Operational delay',
-        location: 'Sacramento, CA',
+        location: 'Nashik, Maharashtra',
         status: 'FAILED',
       },
     ],
@@ -94,7 +94,7 @@ describe('mock triage provider', () => {
         ticket: {
           ...baseContext.ticket,
           category: 'REFUND_REQUEST',
-          subject: 'Refund for returned jacket',
+          subject: 'Refund for returned cushion covers',
           description: 'My return was received. Where is my refund?',
         },
         shipment: null,
@@ -102,7 +102,7 @@ describe('mock triage provider', () => {
     });
 
     expect(result.data.recommendation.action).toBe('REFUND');
-    expect(result.data.recommendation.amountCents).toBe(24_900);
+    expect(result.data.recommendation.amount).toBe('13798.00');
     expect(result.data.recommendation.approvalRequired).toBe(true);
   });
 
@@ -133,7 +133,7 @@ describe('mock triage provider', () => {
 
 describe('document chunking', () => {
   it('keeps heading context and respects the size ceiling', () => {
-    const text = `# Returns\n\n${'Unused products may be returned within 30 days. '.repeat(20)}\n\n## Refunds\n\nRefunds above $100 require manager approval.`;
+    const text = `# Returns\n\n${'Unused products may be returned within 7 days. '.repeat(20)}\n\n## Refunds\n\nRefunds above ₹5,000 require manager approval.`;
     const chunks = chunkDocument(text, { maxChars: 400 });
     expect(chunks.length).toBeGreaterThan(1);
     expect(chunks.every((chunk) => chunk.content.length <= 700)).toBe(true);

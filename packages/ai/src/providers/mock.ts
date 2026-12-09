@@ -54,11 +54,11 @@ function buildTriageResult(context: TriageContext): TriageResult {
   const shipment = context.shipment;
   const firstNameValue = firstName(context.customer.name);
   const orderLabel = order?.orderNumber ?? 'this request';
-  const approvalThreshold = context.organization.approvalThresholdCents;
+  const approvalThreshold = context.organization.approvalThreshold;
 
   let action: TriageResult['recommendation']['action'] = 'SEND_RESPONSE';
   let approvalRequired = false;
-  let amountCents: number | null = null;
+  let amount: string | null = null;
   let customerMessage: string;
   let rationale: string;
 
@@ -81,9 +81,9 @@ function buildTriageResult(context: TriageContext): TriageResult {
   if (refundCue && order) {
     action = 'REFUND';
     approvalRequired = true;
-    amountCents = order.totalCents;
-    customerMessage = `Hi ${firstNameValue} — I've confirmed that your return for ${orderLabel} passed inspection. I'm completing the refund review for ${formatCurrency(order.totalCents, order.currency)} now, and I'll confirm as soon as the refund is issued to your original payment method.`;
-    rationale = `The linked order ${orderLabel} totals ${formatCurrency(order.totalCents, order.currency)}. Company policy requires manager approval for refunds above ${formatCurrency(approvalThreshold / 100)} before execution.`;
+    amount = order.total;
+    customerMessage = `Hi ${firstNameValue} — I've confirmed that your return for ${orderLabel} passed inspection. I'm completing the refund review for ${formatCurrency(order.total, order.currency)} now, and I'll confirm as soon as the refund is issued to your original payment method.`;
+    rationale = `The linked order ${orderLabel} totals ${formatCurrency(order.total, order.currency)}. Company policy requires manager approval for refunds above ${formatCurrency(approvalThreshold, order.currency)} before execution.`;
   } else if (deliveryCue && order && (deliveryFailed || isLate || deliveredButMissing)) {
     action = 'RESHIPMENT';
     approvalRequired = true;
@@ -122,7 +122,7 @@ function buildTriageResult(context: TriageContext): TriageResult {
   const findings = [
     `${context.customer.name} is a ${context.customer.status.toLowerCase()} customer.`,
     order
-      ? `Order ${order.orderNumber} is ${order.status.toLowerCase()} for ${formatCurrency(order.totalCents, order.currency)}.`
+      ? `Order ${order.orderNumber} is ${order.status.toLowerCase()} for ${formatCurrency(order.total, order.currency)}.`
       : 'No order is linked to this ticket.',
     shipment
       ? `Shipment via ${shipment.carrier} is ${shipment.status.toLowerCase()}${
@@ -161,7 +161,7 @@ function buildTriageResult(context: TriageContext): TriageResult {
       }${shipment ? ` Shipment is ${shipment.status.toLowerCase()}.` : ''}`.trim(),
     },
     analysis: { findings, risks },
-    recommendation: { action, approvalRequired, amountCents, rationale, customerMessage },
+    recommendation: { action, approvalRequired, amount, rationale, customerMessage },
     citations: context.knowledge.slice(0, 3).map((item) => ({
       title: item.title,
       chunkIndex: item.chunkIndex,
