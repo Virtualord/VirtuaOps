@@ -7,7 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ArrowUpRight, Search, ShieldCheck } from 'lucide-react';
 import { api, organizationPath } from '@/lib/api';
 import { formatCurrency, formatRelative } from '@/lib/format';
-import { approvalAmountCents } from '@/lib/domain';
+import { approvalAmount, approvalCurrency } from '@/lib/domain';
 import { APPROVAL_STATUS_META, APPROVAL_TYPE_LABELS, RISK_META } from '@/lib/labels';
 import { useWorkspace } from '@/providers/workspace-provider';
 import type { Approval } from '@/lib/types';
@@ -150,7 +150,7 @@ function ApprovalsContent() {
                 </thead>
                 <tbody>
                   {approvals.map((approval) => {
-                    const amount = approvalAmountCents(approval);
+                    const amount = approvalAmount(approval);
                     return (
                       <tr key={approval.id} className="group">
                         <td className="border-t border-border px-4 py-3">
@@ -191,7 +191,9 @@ function ApprovalsContent() {
                           <StatusBadge meta={RISK_META[approval.risk]} />
                         </td>
                         <td className="border-t border-border px-3 py-3 font-mono text-[11px] text-ink">
-                          {amount === null ? '—' : formatCurrency(amount)}
+                          {amount === null
+                            ? '—'
+                            : formatCurrency(amount, approvalCurrency(approval))}
                         </td>
                         <td className="border-t border-border px-3 py-3">
                           <StatusBadge meta={APPROVAL_STATUS_META[approval.status]} />

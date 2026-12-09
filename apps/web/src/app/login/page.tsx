@@ -159,7 +159,7 @@ export default function LoginPage() {
                     id="email"
                     type="email"
                     autoComplete="email"
-                    placeholder="you@company.com"
+                    placeholder="you@company.example"
                     className="pl-10"
                     {...form.register('email')}
                     aria-invalid={Boolean(form.formState.errors.email)}
@@ -225,7 +225,7 @@ export default function LoginPage() {
                   Use the seeded account
                 </span>
                 <span className="block text-[11px] text-ink-tertiary">
-                  demo@virtuaops.ai · Northstar Supply Co.
+                  demo@virtuaops.ai · Narmada Home & Living
                 </span>
               </span>
               <ArrowRight className="size-4 text-ink-tertiary" aria-hidden="true" />

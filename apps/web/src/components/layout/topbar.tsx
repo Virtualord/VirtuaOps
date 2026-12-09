@@ -163,7 +163,7 @@ export function Topbar() {
             <span className="truncate text-[12.5px] text-ink-secondary">
               {current?.label ?? 'Workspace'}
             </span>
-            {organization?.plan === 'DEMO' || organization?.slug === 'northstar-supply' ? (
+            {organization?.isDemo ? (
               <span className="rounded-full bg-signal px-2 py-0.5 font-mono text-[9px] font-medium tracking-[0.08em] text-signal-ink uppercase">
                 Demo
               </span>

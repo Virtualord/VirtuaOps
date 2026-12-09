@@ -54,11 +54,13 @@ export const TICKET_PRIORITY_META: Record<TicketPriority, { label: string; tone:
 
 export const TICKET_CATEGORY_LABELS: Record<TicketCategory, string> = {
   ORDER_STATUS: 'Order status',
-  DELIVERY_ISSUE: 'Delivery issue',
-  REFUND_REQUEST: 'Refund request',
-  RETURN_REQUEST: 'Return request',
+  PAYMENT: 'Payment',
+  DELIVERY_ISSUE: 'Delivery',
+  REFUND_REQUEST: 'Refund',
+  RETURN_REQUEST: 'Return',
   PRODUCT_QUESTION: 'Product question',
-  BILLING: 'Billing',
+  PRODUCT_ISSUE: 'Product issue',
+  BILLING: 'Billing / GST',
   ACCOUNT: 'Account',
   OTHER: 'Other',
 };
@@ -124,12 +126,18 @@ export const ORDER_STATUS_META: Record<OrderStatus, { label: string; tone: Tone 
 export const SHIPMENT_STATUS_META: Record<ShipmentStatus, { label: string; tone: Tone }> = {
   PENDING: { label: 'Pending', tone: 'neutral' },
   LABEL_CREATED: { label: 'Label created', tone: 'info' },
+  PICKED_UP: { label: 'Picked up', tone: 'info' },
   IN_TRANSIT: { label: 'In transit', tone: 'info' },
   OUT_FOR_DELIVERY: { label: 'Out for delivery', tone: 'warning' },
   DELIVERED: { label: 'Delivered', tone: 'success' },
+  DELAYED: { label: 'Delayed', tone: 'warning' },
   FAILED: { label: 'Failed', tone: 'danger' },
+  RETURN_TO_ORIGIN: { label: 'Return to origin', tone: 'warning' },
   RETURNED: { label: 'Returned', tone: 'neutral' },
+  LOST: { label: 'Lost in transit', tone: 'danger' },
 };
+
+export { PAYMENT_METHOD_LABELS, PAYMENT_STATUS_META } from '@virtuaops/shared';
 
 export const DOCUMENT_STATUS_META: Record<DocumentStatus, { label: string; tone: Tone }> = {
   UPLOADED: { label: 'Queued', tone: 'neutral' },

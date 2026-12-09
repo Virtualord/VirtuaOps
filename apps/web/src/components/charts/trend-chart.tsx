@@ -12,7 +12,7 @@ import {
 import type { TrendPoint } from '@/lib/types';
 
 function shortDate(value: string): string {
-  return new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'short' }).format(
+  return new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short' }).format(
     new Date(value),
   );
 }

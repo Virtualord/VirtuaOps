@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
+import { addMoney } from '@virtuaops/shared';
 import { ArrowUpRight, Package, Search } from 'lucide-react';
 import { api, organizationPath } from '@/lib/api';
 import { formatCurrency, formatDate } from '@/lib/format';
@@ -58,7 +59,7 @@ function OrdersContent() {
   });
 
   const orders = query.data?.data ?? [];
-  const totalValue = orders.reduce((total, order) => total + order.totalCents, 0);
+  const totalValue = addMoney(...orders.map((order) => order.total));
 
   return (
     <div className="space-y-4">
@@ -192,7 +193,7 @@ function OrdersContent() {
                         {order._count?.tickets ?? 0}
                       </td>
                       <td className="border-t border-border px-3 py-3 font-mono text-[11px] text-ink">
-                        {formatCurrency(order.totalCents, order.currency)}
+                        {formatCurrency(order.total, order.currency)}
                       </td>
                       <td className="border-t border-border px-4 py-3 text-right font-mono text-[10px] text-ink-tertiary">
                         {formatDate(order.placedAt)}

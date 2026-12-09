@@ -217,7 +217,7 @@ export function TicketCreateDialog({
                   id="new-customer-name"
                   value={form.customerName}
                   onChange={(event) => update('customerName', event.target.value)}
-                  placeholder="Avery Walsh"
+                  placeholder="Meenal Bansal"
                   aria-invalid={Boolean(errors['customer.name'])}
                 />
                 <FieldError>{errors['customer.name']}</FieldError>
@@ -229,7 +229,7 @@ export function TicketCreateDialog({
                   type="email"
                   value={form.customerEmail}
                   onChange={(event) => update('customerEmail', event.target.value)}
-                  placeholder="avery@company.com"
+                  placeholder="meenal@company.example"
                   aria-invalid={Boolean(errors['customer.email'])}
                 />
                 <FieldError>{errors['customer.email']}</FieldError>
@@ -240,7 +240,7 @@ export function TicketCreateDialog({
                   id="new-customer-company"
                   value={form.customerCompany}
                   onChange={(event) => update('customerCompany', event.target.value)}
-                  placeholder="Acme Co."
+                  placeholder="Sundar Interiors"
                 />
               </div>
               <div>
@@ -249,7 +249,7 @@ export function TicketCreateDialog({
                   id="new-customer-phone"
                   value={form.customerPhone}
                   onChange={(event) => update('customerPhone', event.target.value)}
-                  placeholder="+1 555 0100"
+                  placeholder="+91 98765 43210"
                 />
               </div>
             </div>

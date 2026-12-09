@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { Building2, Mail, Pencil, Phone, Plus, Ticket } from 'lucide-react';
+import { formatAddressLines, formatIndianPhone } from '@virtuaops/shared';
 import { api, organizationPath } from '@/lib/api';
 import { formatCurrency, formatDate } from '@/lib/format';
 import { CUSTOMER_STATUS_META, ORDER_STATUS_META, TICKET_STATUS_META } from '@/lib/labels';
@@ -133,10 +134,32 @@ export function CustomerDetailSheet({
                   className="focus-ring flex items-center gap-2 rounded-xl border border-border bg-surface-raised px-3 py-2.5 text-[11.5px] text-ink-secondary transition-colors hover:border-border-strong hover:text-ink"
                 >
                   <Phone className="size-3.5 text-ink-tertiary" aria-hidden="true" />
-                  {customer.phone}
+                  {formatIndianPhone(customer.phone)}
                 </a>
               ) : null}
             </div>
+
+            {customer.gstin || customer.address ? (
+              <div className="rounded-card border border-border bg-surface-raised p-3.5">
+                <p className="font-mono text-[9px] tracking-[0.1em] text-ink-tertiary uppercase">
+                  Billing identity
+                </p>
+                {customer.gstin ? (
+                  <p className="mt-1.5 font-mono text-[10.5px] text-ink-secondary">
+                    {customer.gstin}
+                  </p>
+                ) : null}
+                {customer.address ? (
+                  <address className="mt-1.5 text-[11px] leading-relaxed text-ink-secondary not-italic">
+                    {formatAddressLines(customer.address).map((line, index) => (
+                      <span key={`${line}-${index}`} className="block">
+                        {line}
+                      </span>
+                    ))}
+                  </address>
+                ) : null}
+              </div>
+            ) : null}
 
             <div className="grid grid-cols-3 divide-x divide-border rounded-card border border-border bg-surface-raised">
               <div className="px-3 py-3">
@@ -144,7 +167,7 @@ export function CustomerDetailSheet({
                   Lifetime value
                 </p>
                 <p className="data-number mt-1 text-[15px] text-ink">
-                  {formatCurrency(customer.lifetimeValueCents)}
+                  {formatCurrency(customer.lifetimeValue)}
                 </p>
               </div>
               <div className="px-3 py-3">
@@ -201,7 +224,7 @@ export function CustomerDetailSheet({
                         </span>
                         <span className="flex items-center gap-2">
                           <span className="font-mono text-[10.5px] text-ink">
-                            {formatCurrency(order.totalCents, order.currency)}
+                            {formatCurrency(order.total, order.currency)}
                           </span>
                           <StatusBadge
                             meta={ORDER_STATUS_META[order.status]}

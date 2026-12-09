@@ -11,6 +11,7 @@ import {
   UserRound,
   Wrench,
 } from 'lucide-react';
+import { dateKeyInTimeZone, DEFAULT_TIME_ZONE } from '@virtuaops/shared';
 import { api, organizationPath } from '@/lib/api';
 import { formatDateTime, formatRelative, humanize } from '@/lib/format';
 import { useWorkspace } from '@/providers/workspace-provider';
@@ -63,14 +64,14 @@ const ENTITY_TONE: Record<string, 'neutral' | 'info' | 'signal' | 'warning' | 's
 function dayLabel(value: string): string {
   const date = new Date(value);
   const today = new Date();
-  const yesterday = new Date();
-  yesterday.setDate(today.getDate() - 1);
-  if (date.toDateString() === today.toDateString()) return 'Today';
-  if (date.toDateString() === yesterday.toDateString()) return 'Yesterday';
-  return new Intl.DateTimeFormat('en-US', {
+  const yesterday = new Date(today.getTime() - 24 * 60 * 60 * 1_000);
+  if (dateKeyInTimeZone(date) === dateKeyInTimeZone(today)) return 'Today';
+  if (dateKeyInTimeZone(date) === dateKeyInTimeZone(yesterday)) return 'Yesterday';
+  return new Intl.DateTimeFormat('en-IN', {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
+    timeZone: DEFAULT_TIME_ZONE,
   }).format(date);
 }
 
@@ -457,10 +458,12 @@ export default function AuditPage() {
                         >
                           <td className="border-t border-border px-4 py-2.5 align-middle">
                             <span className="font-mono text-[10px] text-ink-secondary">
-                              {new Intl.DateTimeFormat('en-US', {
+                              {new Intl.DateTimeFormat('en-IN', {
                                 hour: '2-digit',
                                 minute: '2-digit',
                                 second: '2-digit',
+                                hour12: false,
+                                timeZone: DEFAULT_TIME_ZONE,
                               }).format(new Date(log.createdAt))}
                             </span>
                             <span className="block font-mono text-[8.5px] text-ink-tertiary">

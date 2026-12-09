@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
+  multiplyMoney,
   TICKET_CATEGORIES,
   TICKET_PRIORITIES,
   type TicketCategory,
@@ -165,7 +166,7 @@ export function TicketContextPanel({ ticket }: { ticket: TicketDetail }) {
                 <ArrowUpRight className="size-3 text-ink-tertiary" aria-hidden="true" />
               </span>
               <span className="mt-0.5 block font-mono text-[11px] text-ink-secondary">
-                {formatCurrency(order.totalCents, order.currency)}
+                {formatCurrency(order.total, order.currency)}
               </span>
             </span>
             <StatusBadge meta={ORDER_STATUS_META[order.status]} className="h-5 px-2 text-[9px]" />
@@ -178,7 +179,7 @@ export function TicketContextPanel({ ticket }: { ticket: TicketDetail }) {
                     {item.quantity} × {item.nameSnapshot}
                   </span>
                   <span className="shrink-0 font-mono text-ink-tertiary">
-                    {formatCurrency(item.unitPriceCents * item.quantity, order.currency)}
+                    {formatCurrency(multiplyMoney(item.unitPrice, item.quantity), order.currency)}
                   </span>
                 </li>
               ))}

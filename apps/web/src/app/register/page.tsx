@@ -92,7 +92,7 @@ export default function RegisterPage() {
                     <Input
                       id="name"
                       autoComplete="name"
-                      placeholder="Maya Chen"
+                      placeholder="Aarav Mehta"
                       className="pl-10"
                       {...form.register('name')}
                       aria-invalid={Boolean(form.formState.errors.name)}
@@ -110,7 +110,7 @@ export default function RegisterPage() {
                     <Input
                       id="organizationName"
                       autoComplete="organization"
-                      placeholder="Northstar Supply Co."
+                      placeholder="Narmada Home & Living"
                       className="pl-10"
                       {...form.register('organizationName')}
                       aria-invalid={Boolean(form.formState.errors.organizationName)}
@@ -131,7 +131,7 @@ export default function RegisterPage() {
                     id="email"
                     type="email"
                     autoComplete="email"
-                    placeholder="you@company.com"
+                    placeholder="you@company.example"
                     className="pl-10"
                     {...form.register('email')}
                     aria-invalid={Boolean(form.formState.errors.email)}
@@ -169,7 +169,7 @@ export default function RegisterPage() {
                   </span>
                   <Input
                     id="organizationSlug"
-                    placeholder="northstar-supply"
+                    placeholder="narmada-home-living"
                     className="border-0 bg-transparent pl-1 focus-visible:outline-none"
                     {...form.register('organizationSlug')}
                     aria-invalid={Boolean(form.formState.errors.organizationSlug)}

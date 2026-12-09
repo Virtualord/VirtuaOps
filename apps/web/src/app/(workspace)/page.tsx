@@ -15,8 +15,8 @@ import {
   TriangleAlert,
 } from 'lucide-react';
 import { api, organizationPath } from '@/lib/api';
-import { formatCurrency, formatRelative, formatTime } from '@/lib/format';
-import { approvalAmountCents, isOverdue } from '@/lib/domain';
+import { formatCurrency, formatDate, formatRelative, formatTime } from '@/lib/format';
+import { approvalAmount, approvalCurrency, isOverdue } from '@/lib/domain';
 import {
   APPROVAL_TYPE_LABELS,
   RISK_META,
@@ -121,9 +121,9 @@ export default function OverviewPage() {
           <span className="inline-flex flex-wrap items-center gap-2">
             {organization?.name ?? 'Workspace'}
             <span className="size-0.5 rounded-full bg-ink-tertiary" aria-hidden="true" />
-            Sunday, 6 December
+            {formatDate(new Date())}
             <span className="rounded-full bg-signal px-2 py-0.5 font-sans text-[9px] font-semibold tracking-[0.04em] text-signal-ink normal-case">
-              Live
+              Demo workspace
             </span>
           </span>
         }
@@ -185,7 +185,7 @@ export default function OverviewPage() {
         />
         <MetricCard
           label="Pending value"
-          value={formatCurrency(overview.approvals.pendingValueCents)}
+          value={formatCurrency(overview.approvals.pendingValue)}
           detail={`${overview.approvals.pending} decisions · ${overview.approvals.highRiskPending} high risk`}
           icon={<ShieldCheck aria-hidden="true" />}
         />
@@ -323,7 +323,7 @@ export default function OverviewPage() {
           <section className="panel flex flex-col p-5">
             <SectionHeading
               title="Human decisions"
-              description={`${overview.approvals.pending} waiting · ${formatCurrency(overview.approvals.pendingValueCents)} at stake`}
+              description={`${overview.approvals.pending} waiting · ${formatCurrency(overview.approvals.pendingValue)} at stake`}
               action={
                 <span className="grid size-8 place-items-center rounded-full bg-signal text-signal-ink">
                   <ShieldCheck className="size-4" aria-hidden="true" />
@@ -357,9 +357,12 @@ export default function OverviewPage() {
                           className="h-5 px-2 text-[9px]"
                         />
                         <span>{APPROVAL_TYPE_LABELS[approval.type]}</span>
-                        {approvalAmountCents(approval) !== null ? (
+                        {approvalAmount(approval) !== null ? (
                           <span className="font-mono">
-                            {formatCurrency(approvalAmountCents(approval) ?? 0)}
+                            {formatCurrency(
+                              approvalAmount(approval) ?? 0,
+                              approvalCurrency(approval),
+                            )}
                           </span>
                         ) : null}
                       </span>

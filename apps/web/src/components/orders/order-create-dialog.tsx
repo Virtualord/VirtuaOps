@@ -4,7 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { ORDER_STATUSES } from '@virtuaops/shared';
+import { addMoney, multiplyMoney, ORDER_STATUSES } from '@virtuaops/shared';
 import { createOrderSchema } from '@virtuaops/validation';
 import { api, errorMessage, organizationPath } from '@/lib/api';
 import { formatCurrency } from '@/lib/format';
@@ -32,9 +32,9 @@ const initialAddress = {
   line1: '',
   line2: '',
   city: '',
-  region: '',
-  postalCode: '',
-  country: 'US',
+  state: '',
+  pinCode: '',
+  country: 'IN',
 };
 
 export function OrderCreateDialog({ onCreated }: { onCreated?: (order: OrderDetail) => void }) {
@@ -75,11 +75,13 @@ export function OrderCreateDialog({ onCreated }: { onCreated?: (order: OrderDeta
 
   const products = productsQuery.data?.data ?? [];
   const productsById = new Map(products.map((product) => [product.id, product]));
-  const estimatedTotal = items.reduce((total, item) => {
-    const product = productsById.get(item.productId);
-    return total + (product ? product.priceCents * item.quantity : 0);
-  }, 0);
-  const currency = productsById.get(items[0]?.productId ?? '')?.currency ?? 'USD';
+  const estimatedTotal = addMoney(
+    ...items.map((item) => {
+      const product = productsById.get(item.productId);
+      return product ? multiplyMoney(product.price, item.quantity) : '0.00';
+    }),
+  );
+  const currency = productsById.get(items[0]?.productId ?? '')?.currency ?? 'INR';
 
   const mutation = useMutation({
     mutationFn: (payload: unknown) =>
@@ -124,9 +126,9 @@ export function OrderCreateDialog({ onCreated }: { onCreated?: (order: OrderDeta
         line1: address.line1.trim(),
         line2: address.line2.trim() || undefined,
         city: address.city.trim(),
-        region: address.region.trim(),
-        postalCode: address.postalCode.trim(),
-        country: address.country.trim().toUpperCase(),
+        state: address.state.trim(),
+        pinCode: address.pinCode.trim(),
+        country: 'IN',
       },
       items: items.map((item) => ({
         productId: item.productId,
@@ -233,7 +235,7 @@ export function OrderCreateDialog({ onCreated }: { onCreated?: (order: OrderDeta
                   setOrderNumber(event.target.value.toUpperCase());
                   setErrors((current) => ({ ...current, orderNumber: '' }));
                 }}
-                placeholder="ORD-1088"
+                placeholder="NAR-1091"
                 className="font-mono"
                 aria-invalid={Boolean(errors.orderNumber)}
               />
@@ -284,38 +286,38 @@ export function OrderCreateDialog({ onCreated }: { onCreated?: (order: OrderDeta
                 <FieldError>{errors['shippingAddress.city']}</FieldError>
               </div>
               <div className="sm:col-span-2">
-                <Label htmlFor="address-region">State / region</Label>
+                <Label htmlFor="address-state">State</Label>
                 <Input
-                  id="address-region"
-                  value={address.region}
-                  onChange={(event) => setAddress({ ...address, region: event.target.value })}
-                  aria-invalid={Boolean(errors['shippingAddress.region'])}
+                  id="address-state"
+                  value={address.state}
+                  onChange={(event) => setAddress({ ...address, state: event.target.value })}
+                  placeholder="Madhya Pradesh"
+                  aria-invalid={Boolean(errors['shippingAddress.state'])}
                 />
-                <FieldError>{errors['shippingAddress.region']}</FieldError>
+                <FieldError>{errors['shippingAddress.state']}</FieldError>
               </div>
               <div>
-                <Label htmlFor="address-postal">Postal code</Label>
+                <Label htmlFor="address-pin">PIN code</Label>
                 <Input
-                  id="address-postal"
-                  value={address.postalCode}
-                  onChange={(event) => setAddress({ ...address, postalCode: event.target.value })}
-                  aria-invalid={Boolean(errors['shippingAddress.postalCode'])}
+                  id="address-pin"
+                  value={address.pinCode}
+                  onChange={(event) => setAddress({ ...address, pinCode: event.target.value })}
+                  placeholder="462016"
+                  inputMode="numeric"
+                  maxLength={6}
+                  aria-invalid={Boolean(errors['shippingAddress.pinCode'])}
                 />
-                <FieldError>{errors['shippingAddress.postalCode']}</FieldError>
+                <FieldError>{errors['shippingAddress.pinCode']}</FieldError>
               </div>
               <div>
                 <Label htmlFor="address-country">Country</Label>
                 <Input
                   id="address-country"
                   value={address.country}
-                  maxLength={2}
-                  onChange={(event) =>
-                    setAddress({ ...address, country: event.target.value.toUpperCase() })
-                  }
+                  readOnly
                   className="font-mono uppercase"
-                  aria-invalid={Boolean(errors['shippingAddress.country'])}
+                  aria-label="Country (India)"
                 />
-                <FieldError>{errors['shippingAddress.country']}</FieldError>
               </div>
             </div>
           </fieldset>
@@ -349,7 +351,7 @@ export function OrderCreateDialog({ onCreated }: { onCreated?: (order: OrderDeta
                       {products.map((product) => (
                         <option key={product.id} value={product.id}>
                           {product.name} · {product.sku} ·{' '}
-                          {formatCurrency(product.priceCents, product.currency)}
+                          {formatCurrency(product.price, product.currency)}
                         </option>
                       ))}
                     </Select>

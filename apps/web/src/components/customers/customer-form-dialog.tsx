@@ -166,7 +166,7 @@ export function CustomerFormDialog({
                 id="customer-name"
                 value={draft.name}
                 onChange={(event) => update('name', event.target.value)}
-                placeholder="Avery Walsh"
+                placeholder="Meenal Bansal"
                 aria-invalid={Boolean(errors.name)}
               />
               <FieldError>{errors.name}</FieldError>
@@ -178,7 +178,7 @@ export function CustomerFormDialog({
                 type="email"
                 value={draft.email}
                 onChange={(event) => update('email', event.target.value)}
-                placeholder="avery@company.com"
+                placeholder="meenal@company.example"
                 aria-invalid={Boolean(errors.email)}
               />
               <FieldError>{errors.email}</FieldError>
@@ -189,7 +189,7 @@ export function CustomerFormDialog({
                 id="customer-company"
                 value={draft.company}
                 onChange={(event) => update('company', event.target.value)}
-                placeholder="Acme Co."
+                placeholder="Sundar Interiors"
               />
               <FieldError>{errors.company}</FieldError>
             </div>
@@ -199,7 +199,7 @@ export function CustomerFormDialog({
                 id="customer-phone"
                 value={draft.phone}
                 onChange={(event) => update('phone', event.target.value)}
-                placeholder="+1 555 0100"
+                placeholder="+91 98765 43210"
               />
               <FieldError>{errors.phone}</FieldError>
             </div>

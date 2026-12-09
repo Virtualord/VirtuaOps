@@ -181,7 +181,7 @@ export default function AnalyticsPage() {
         />
         <MetricCard
           label="Pending value"
-          value={formatCurrency(overview.approvals.pendingValueCents)}
+          value={formatCurrency(overview.approvals.pendingValue)}
           detail={`${overview.approvals.pending} decisions · ${overview.approvals.highRiskPending} high risk`}
           tone="ink"
           icon={<ShieldCheck aria-hidden="true" />}

@@ -7,7 +7,7 @@ import {
   AlertTriangle,
   ArrowUpRight,
   Check,
-  CircleDollarSign,
+  IndianRupee,
   Gavel,
   ShieldCheck,
   Sparkles,
@@ -16,7 +16,12 @@ import {
 import { toast } from 'sonner';
 import { api, errorMessage, organizationPath } from '@/lib/api';
 import { formatCurrency, formatDateTime, formatRelative } from '@/lib/format';
-import { approvalAmountCents, approvalCustomerMessage, approvalOrderNumber } from '@/lib/domain';
+import {
+  approvalAmount,
+  approvalCurrency,
+  approvalCustomerMessage,
+  approvalOrderNumber,
+} from '@/lib/domain';
 import {
   APPROVAL_STATUS_META,
   APPROVAL_TYPE_LABELS,
@@ -41,8 +46,9 @@ import { JsonBlock } from '@/components/shared/json-block';
 
 const HIDDEN_ACTION_KEYS = new Set([
   'orderNumber',
-  'amountCents',
-  'costToBusinessCents',
+  'amount',
+  'costToBusiness',
+  'currency',
   'customerMessage',
   'reason',
   'summary',
@@ -98,7 +104,7 @@ function ApprovalDetail({ approval, canDecide }: { approval: Approval; canDecide
   });
 
   const action = approval.proposedAction ?? {};
-  const amount = approvalAmountCents(approval);
+  const amount = approvalAmount(approval);
   const orderNumber = approvalOrderNumber(approval);
   const customerMessage = approvalCustomerMessage(approval);
   const extraEntries = Object.entries(action).filter(([key]) => !HIDDEN_ACTION_KEYS.has(key));
@@ -133,7 +139,7 @@ function ApprovalDetail({ approval, canDecide }: { approval: Approval; canDecide
               Amount at stake
             </p>
             <p className="data-number mt-1.5 text-xl font-medium">
-              {amount === null ? '—' : formatCurrency(amount)}
+              {amount === null ? '—' : formatCurrency(amount, approvalCurrency(approval))}
             </p>
           </div>
           <div className="rounded-card border border-border bg-surface-raised p-3.5">
@@ -167,7 +173,9 @@ function ApprovalDetail({ approval, canDecide }: { approval: Approval; canDecide
             {amount !== null ? (
               <div className="flex items-start justify-between gap-4 py-2">
                 <dt className="text-[11.5px] text-ink-tertiary">Amount</dt>
-                <dd className="font-mono text-[11.5px] text-ink">{formatCurrency(amount)}</dd>
+                <dd className="font-mono text-[11.5px] text-ink">
+                  {formatCurrency(amount, approvalCurrency(approval))}
+                </dd>
               </div>
             ) : null}
             {typeof action.reason === 'string' ? (
@@ -479,10 +487,7 @@ function ApprovalDetail({ approval, canDecide }: { approval: Approval; canDecide
         ) : null}
 
         <div className="mt-4 flex items-start gap-2 rounded-xl bg-surface-inset/60 px-3 py-2.5">
-          <CircleDollarSign
-            className="mt-0.5 size-3.5 shrink-0 text-ink-tertiary"
-            aria-hidden="true"
-          />
+          <IndianRupee className="mt-0.5 size-3.5 shrink-0 text-ink-tertiary" aria-hidden="true" />
           <p className="text-[10.5px] leading-relaxed text-ink-tertiary">
             Approval decisions are append-only audit events. Execution is internal in this
             environment; no payment processor or carrier API is contacted.
@@ -499,7 +504,9 @@ function ApprovalDetail({ approval, canDecide }: { approval: Approval; canDecide
           </DialogDescription>
           <div className="mt-4 rounded-xl border border-border bg-surface-inset/60 p-3 text-[11.5px] leading-relaxed text-ink-secondary">
             {amount !== null ? (
-              <p className="font-mono text-[12px] text-ink">{formatCurrency(amount)}</p>
+              <p className="font-mono text-[12px] text-ink">
+                {formatCurrency(amount, approvalCurrency(approval))}
+              </p>
             ) : null}
             <p className="mt-1">{approval.description ?? 'No additional description.'}</p>
           </div>

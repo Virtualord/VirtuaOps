@@ -2,10 +2,17 @@
 
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowUpRight, MapPin, Package, Ticket, Truck } from 'lucide-react';
+import { ArrowUpRight, MapPin, Package, Ticket, Truck, Wallet } from 'lucide-react';
+import { formatAddressLines, multiplyMoney } from '@virtuaops/shared';
 import { api, organizationPath } from '@/lib/api';
 import { formatCurrency, formatDate, formatDateTime } from '@/lib/format';
-import { ORDER_STATUS_META, SHIPMENT_STATUS_META, TICKET_STATUS_META } from '@/lib/labels';
+import {
+  ORDER_STATUS_META,
+  PAYMENT_METHOD_LABELS,
+  PAYMENT_STATUS_META,
+  SHIPMENT_STATUS_META,
+  TICKET_STATUS_META,
+} from '@/lib/labels';
 import { useWorkspace } from '@/providers/workspace-provider';
 import type { OrderDetail } from '@/lib/types';
 import { StatusBadge } from '@/components/ui/badge';
@@ -35,7 +42,7 @@ export function OrderDetailSheet({
       <SheetContent width="max-w-[620px]" className="p-0">
         <DialogTitle className="sr-only">Order detail</DialogTitle>
         <DialogDescription className="sr-only">
-          Order items, shipping address, shipments and linked tickets.
+          Order items, shipping address, payment, GST invoice, shipments and linked tickets.
         </DialogDescription>
         <div className="border-b border-border px-5 py-4 sm:px-7">
           <p className="font-mono text-[9.5px] tracking-[0.12em] text-ink-tertiary uppercase">
@@ -75,7 +82,7 @@ export function OrderDetailSheet({
                 <div className="mt-2 flex items-center gap-2">
                   <StatusBadge meta={ORDER_STATUS_META[order.status]} />
                   <span className="data-number text-[14px] font-medium text-ink">
-                    {formatCurrency(order.totalCents, order.currency)}
+                    {formatCurrency(order.total, order.currency)}
                   </span>
                 </div>
               </div>
@@ -110,11 +117,11 @@ export function OrderDetailSheet({
                       </p>
                       <p className="font-mono text-[9.5px] text-ink-tertiary">
                         {item.skuSnapshot} · {item.quantity} ×{' '}
-                        {formatCurrency(item.unitPriceCents, order.currency)}
+                        {formatCurrency(item.unitPrice, order.currency)}
                       </p>
                     </div>
                     <span className="shrink-0 font-mono text-[11px] text-ink">
-                      {formatCurrency(item.unitPriceCents * item.quantity, order.currency)}
+                      {formatCurrency(multiplyMoney(item.unitPrice, item.quantity), order.currency)}
                     </span>
                   </li>
                 ))}
@@ -128,18 +135,11 @@ export function OrderDetailSheet({
                   Shipping address
                 </h3>
                 <address className="mt-2 text-[11.5px] leading-relaxed text-ink-secondary not-italic">
-                  {order.shippingAddress.line1}
-                  {order.shippingAddress.line2 ? (
-                    <>
-                      <br />
-                      {order.shippingAddress.line2}
-                    </>
-                  ) : null}
-                  <br />
-                  {order.shippingAddress.city}, {order.shippingAddress.region}{' '}
-                  {order.shippingAddress.postalCode}
-                  <br />
-                  {order.shippingAddress.country}
+                  {formatAddressLines(order.shippingAddress).map((line, index) => (
+                    <span key={`${line}-${index}`} className="block">
+                      {line}
+                    </span>
+                  ))}
                 </address>
               </div>
               {order.notes ? (
@@ -150,6 +150,95 @@ export function OrderDetailSheet({
                   </p>
                 </div>
               ) : null}
+            </section>
+
+            <section>
+              <h3 className="flex items-center gap-2 text-[13px] font-semibold text-ink">
+                <Wallet className="size-3.5 text-ink-tertiary" aria-hidden="true" />
+                Payment &amp; GST invoice
+              </h3>
+              <div className="mt-2 rounded-card border border-border bg-surface-raised p-3.5">
+                {order.payments.length === 0 ? (
+                  <p className="text-[11.5px] text-ink-secondary">
+                    No payment record is attached to this order.
+                  </p>
+                ) : (
+                  <ul className="space-y-2">
+                    {order.payments.map((payment) => (
+                      <li
+                        key={payment.id}
+                        className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-2 last:border-0 last:pb-0"
+                      >
+                        <span>
+                          <span className="block text-[11.5px] font-medium text-ink">
+                            {PAYMENT_METHOD_LABELS[payment.method]} ·{' '}
+                            {formatCurrency(payment.amount, payment.currency)}
+                          </span>
+                          <span className="mt-0.5 block font-mono text-[9.5px] text-ink-tertiary">
+                            {payment.reference}
+                            {payment.paidAt ? ` · ${formatDate(payment.paidAt)}` : ''}
+                            {payment.refundedAmount
+                              ? ` · ${formatCurrency(payment.refundedAmount, payment.currency)} refunded`
+                              : ''}
+                          </span>
+                        </span>
+                        <StatusBadge meta={PAYMENT_STATUS_META[payment.status]} />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                {order.invoice ? (
+                  <div className="mt-3 border-t border-border pt-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-mono text-[10.5px] font-medium text-ink">
+                        {order.invoice.invoiceNumber}
+                      </span>
+                      <span className="rounded-full bg-warning-soft px-2 py-0.5 text-[9px] font-medium text-warning">
+                        {order.invoice.notice}
+                      </span>
+                    </div>
+                    <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-[10.5px]">
+                      <dt className="text-ink-tertiary">Place of supply</dt>
+                      <dd className="text-right text-ink-secondary">
+                        {order.invoice.placeOfSupply}
+                      </dd>
+                      <dt className="text-ink-tertiary">Taxable value</dt>
+                      <dd className="text-right font-mono text-ink-secondary">
+                        {formatCurrency(order.invoice.taxableAmount, order.invoice.currency)}
+                      </dd>
+                      {Number(order.invoice.igst) > 0 ? (
+                        <>
+                          <dt className="text-ink-tertiary">IGST</dt>
+                          <dd className="text-right font-mono text-ink-secondary">
+                            {formatCurrency(order.invoice.igst, order.invoice.currency)}
+                          </dd>
+                        </>
+                      ) : (
+                        <>
+                          <dt className="text-ink-tertiary">CGST</dt>
+                          <dd className="text-right font-mono text-ink-secondary">
+                            {formatCurrency(order.invoice.cgst, order.invoice.currency)}
+                          </dd>
+                          <dt className="text-ink-tertiary">SGST</dt>
+                          <dd className="text-right font-mono text-ink-secondary">
+                            {formatCurrency(order.invoice.sgst, order.invoice.currency)}
+                          </dd>
+                        </>
+                      )}
+                      <dt className="text-ink-tertiary">Invoice total</dt>
+                      <dd className="text-right font-mono font-medium text-ink">
+                        {formatCurrency(order.invoice.totalAmount, order.invoice.currency)}
+                      </dd>
+                    </dl>
+                    {order.invoice.gstin ? (
+                      <p className="mt-2 font-mono text-[9px] text-ink-tertiary">
+                        {order.invoice.gstin}
+                      </p>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
             </section>
 
             <section>
@@ -191,7 +280,10 @@ export function OrderDetailSheet({
                               className="flex items-start justify-between gap-3 text-[10px]"
                             >
                               <span className="min-w-0 text-ink-secondary">
-                                {event.description ?? event.status ?? 'Shipment update'}
+                                {event.description ??
+                                  event.label ??
+                                  event.status ??
+                                  'Shipment update'}
                                 {event.location ? ` · ${event.location}` : ''}
                               </span>
                               {event.at ? (

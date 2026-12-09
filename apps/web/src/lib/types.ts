@@ -5,6 +5,8 @@ import type {
   CustomerStatus,
   DocumentStatus,
   OrderStatus,
+  PaymentMethod,
+  PaymentStatus,
   ShipmentStatus,
   TicketCategory,
   TicketChannel,
@@ -60,11 +62,17 @@ export interface OrganizationDetail {
   logoUrl: string | null;
   plan: string;
   timezone: string;
+  locale: string;
+  currency: string;
+  country: string;
+  gstin: string | null;
+  billingState: string | null;
+  isDemo: boolean;
   settings: {
     supportEmail?: string;
     businessHours?: string;
     aiInvestigationEnabled?: boolean;
-    approvalThresholdCents?: number;
+    approvalThreshold?: string;
     [key: string]: unknown;
   };
   createdAt: string;
@@ -78,12 +86,28 @@ export interface OrganizationDetail {
   };
 }
 
+export interface IndianAddress {
+  line1: string;
+  line2?: string | null;
+  landmark?: string | null;
+  locality?: string | null;
+  city: string;
+  state?: string | null;
+  pinCode?: string | null;
+  /** Legacy fields kept so older records remain readable. */
+  region?: string | null;
+  postalCode?: string | null;
+  country?: string | null;
+}
+
 export interface CustomerSummary {
   id: string;
   name: string;
   email: string;
   phone?: string | null;
   company?: string | null;
+  gstin?: string | null;
+  address?: IndianAddress | null;
   status: CustomerStatus;
   tags: string[];
   createdAt: string;
@@ -95,8 +119,9 @@ export interface OrderSummary {
   id: string;
   orderNumber: string;
   status: OrderStatus;
-  totalCents: number;
+  total: string;
   currency: string;
+  placeOfSupply?: string | null;
   placedAt: string;
   notes?: string | null;
   customer: Pick<CustomerSummary, 'id' | 'name' | 'email'>;
@@ -107,6 +132,7 @@ export interface ShipmentEvent {
   at?: string;
   status?: string;
   description?: string;
+  label?: string;
   location?: string;
 }
 
@@ -126,7 +152,9 @@ export interface OrderItem {
   nameSnapshot: string;
   skuSnapshot: string;
   quantity: number;
-  unitPriceCents: number;
+  unitPrice: string;
+  hsnCode?: string | null;
+  gstRate?: string | number;
 }
 
 export interface Product {
@@ -134,25 +162,58 @@ export interface Product {
   sku: string;
   name: string;
   description: string | null;
-  priceCents: number;
+  price: string;
   currency: string;
+  hsnCode: string | null;
+  gstRate: string | number;
   active: boolean;
   createdAt: string;
   updatedAt: string;
   _count?: { orderItems: number };
 }
 
+export type PaymentMethodValue = PaymentMethod;
+export type PaymentStatusValue = PaymentStatus;
+
+export interface Payment {
+  id: string;
+  method: PaymentMethod;
+  status: PaymentStatus;
+  amount: string;
+  currency: string;
+  reference: string;
+  provider: string | null;
+  notes: string | null;
+  paidAt: string | null;
+  refundedAmount: string | null;
+  createdAt: string;
+}
+
+export interface Invoice {
+  id: string;
+  invoiceNumber: string;
+  invoiceDate: string;
+  placeOfSupply: string;
+  gstin: string | null;
+  taxableAmount: string;
+  cgst: string;
+  sgst: string;
+  igst: string;
+  totalTax: string;
+  totalAmount: string;
+  currency: string;
+  billingAddress: IndianAddress;
+  shippingAddress: IndianAddress;
+  notice: string;
+  isDemo: boolean;
+}
+
 export interface OrderDetail extends OrderSummary {
-  shippingAddress: {
-    line1: string;
-    line2?: string | null;
-    city: string;
-    region: string;
-    postalCode: string;
-    country: string;
-  };
+  shippingAddress: IndianAddress;
   customer: CustomerSummary;
   items: OrderItem[];
+  payments: Payment[];
+  invoice: Invoice | null;
   shipments: Shipment[];
   tickets: TicketListItem[];
 }
@@ -306,7 +367,7 @@ export interface TicketDetail extends TicketListItem {
   customer: CustomerSummary;
   createdBy: Pick<UserSummary, 'id' | 'name'> | null;
   order:
-    | (Pick<OrderSummary, 'id' | 'orderNumber' | 'status' | 'totalCents' | 'currency'> & {
+    | (Pick<OrderSummary, 'id' | 'orderNumber' | 'status' | 'total' | 'currency'> & {
         items?: OrderItem[];
         shipments?: Shipment[];
       })
@@ -320,7 +381,7 @@ export interface CustomerDetail extends CustomerSummary {
   notes: string | null;
   orders: OrderSummary[];
   tickets: TicketListItem[];
-  lifetimeValueCents: number;
+  lifetimeValue: string;
 }
 
 export interface KnowledgeDocument {
@@ -381,7 +442,7 @@ export interface AnalyticsOverview {
     rejected: number;
     executed: number;
     failed: number;
-    pendingValueCents: number;
+    pendingValue: string;
     highRiskPending: number;
   };
   recentTickets: TicketListItem[];

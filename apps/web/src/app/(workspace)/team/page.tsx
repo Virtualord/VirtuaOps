@@ -189,7 +189,7 @@ function InviteDialog({ actorRole }: { actorRole: string }) {
                     setErrors((current) => ({ ...current, email: '' }));
                     setServerError('');
                   }}
-                  placeholder="teammate@northstar.example"
+                  placeholder="teammate@narmadahome.example"
                   autoComplete="email"
                   aria-invalid={Boolean(errors.email)}
                 />

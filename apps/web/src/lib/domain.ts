@@ -1,12 +1,20 @@
+import { isValidMoney, normalizeMoney } from '@virtuaops/shared';
 import type { Approval, TicketListItem } from './types';
 
-export function approvalAmountCents(approval: Approval): number | null {
-  const action = approval.proposedAction ?? {};
-  const amount = action.amountCents;
-  if (typeof amount === 'number' && Number.isFinite(amount)) return amount;
-  const cost = action.costToBusinessCents;
-  if (typeof cost === 'number' && Number.isFinite(cost)) return cost;
+function moneyValue(value: unknown): string | null {
+  if (typeof value === 'string' && isValidMoney(value)) return normalizeMoney(value);
+  if (typeof value === 'number' && isValidMoney(value)) return normalizeMoney(value);
   return null;
+}
+
+export function approvalAmount(approval: Approval): string | null {
+  const action = approval.proposedAction ?? {};
+  return moneyValue(action.amount) ?? moneyValue(action.costToBusiness);
+}
+
+export function approvalCurrency(approval: Approval): string {
+  const currency = approval.proposedAction?.currency;
+  return typeof currency === 'string' ? currency : 'INR';
 }
 
 export function approvalCustomerMessage(approval: Approval): string | null {

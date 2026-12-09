@@ -18,18 +18,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ErrorState } from '@/components/shared/error-state';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 
-const TIMEZONES = [
-  'UTC',
-  'America/New_York',
-  'America/Chicago',
-  'America/Denver',
-  'America/Los_Angeles',
-  'Europe/London',
-  'Europe/Berlin',
-  'Asia/Singapore',
-  'Asia/Tokyo',
-  'Australia/Sydney',
-];
+const TIMEZONES = ['Asia/Kolkata', 'Asia/Dubai', 'Asia/Singapore', 'Europe/London', 'UTC'];
 
 const PROVIDER_LABELS: Record<string, string> = {
   SHOPIFY: 'Shopify',
@@ -52,10 +41,10 @@ export default function SettingsPage() {
   const canManageIntegrations = can('integrations:manage');
 
   const [name, setName] = useState('');
-  const [timezone, setTimezone] = useState('UTC');
+  const [timezone, setTimezone] = useState('Asia/Kolkata');
   const [supportEmail, setSupportEmail] = useState('');
   const [businessHours, setBusinessHours] = useState('');
-  const [thresholdDollars, setThresholdDollars] = useState('0');
+  const [thresholdAmount, setThresholdAmount] = useState('0.00');
   const [aiEnabled, setAiEnabled] = useState(true);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [serverError, setServerError] = useState('');
@@ -76,10 +65,10 @@ export default function SettingsPage() {
         ? organization.settings.businessHours
         : '',
     );
-    setThresholdDollars(
-      typeof organization.settings.approvalThresholdCents === 'number'
-        ? String(organization.settings.approvalThresholdCents / 100)
-        : '0',
+    setThresholdAmount(
+      typeof organization.settings.approvalThreshold === 'string'
+        ? organization.settings.approvalThreshold
+        : '10000.00',
     );
     setAiEnabled(organization.settings.aiInvestigationEnabled !== false);
   }, [organization]);
@@ -131,16 +120,13 @@ export default function SettingsPage() {
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setServerError('');
-    const threshold = Number(thresholdDollars);
     const payload = {
       name: name.trim(),
       timezone,
       settings: {
         supportEmail: supportEmail.trim() || undefined,
         businessHours: businessHours.trim() || undefined,
-        approvalThresholdCents: Number.isFinite(threshold)
-          ? Math.round(Math.max(0, threshold) * 100)
-          : 0,
+        approvalThreshold: thresholdAmount.trim() || '0.00',
         aiInvestigationEnabled: aiEnabled,
       },
     };
@@ -214,7 +200,7 @@ export default function SettingsPage() {
                 disabled={!canManage}
                 className="h-11 w-full"
               >
-                {[timezone, ...TIMEZONES]
+                {[timezone, ...TIMEZONES.filter((value) => value !== timezone)]
                   .filter((value, index, list) => list.indexOf(value) === index)
                   .map((value) => (
                     <option key={value} value={value}>
@@ -232,7 +218,7 @@ export default function SettingsPage() {
                 value={supportEmail}
                 onChange={(event) => setSupportEmail(event.target.value)}
                 disabled={!canManage}
-                placeholder="support@company.com"
+                placeholder="support@company.example"
                 aria-invalid={Boolean(errors['settings.supportEmail'])}
               />
               <FieldError>{errors['settings.supportEmail']}</FieldError>
@@ -244,7 +230,7 @@ export default function SettingsPage() {
                 value={businessHours}
                 onChange={(event) => setBusinessHours(event.target.value)}
                 disabled={!canManage}
-                placeholder="Mon–Fri, 9:00–18:00 ET"
+                placeholder="Mon–Sat, 10:00–19:00 IST"
                 aria-invalid={Boolean(errors['settings.businessHours'])}
               />
               <FieldError>{errors['settings.businessHours']}</FieldError>
@@ -277,28 +263,26 @@ export default function SettingsPage() {
               </div>
 
               <div>
-                <Label htmlFor="settings-threshold">Approval threshold (USD)</Label>
+                <Label htmlFor="settings-threshold">Approval threshold (INR)</Label>
                 <div className="relative">
                   <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 font-mono text-[12px] text-ink-tertiary">
-                    $
+                    ₹
                   </span>
                   <Input
                     id="settings-threshold"
-                    type="number"
-                    min={0}
-                    step={50}
-                    value={thresholdDollars}
-                    onChange={(event) => setThresholdDollars(event.target.value)}
+                    inputMode="decimal"
+                    value={thresholdAmount}
+                    onChange={(event) => setThresholdAmount(event.target.value)}
                     disabled={!canManage}
                     className="pl-6 font-mono"
-                    aria-invalid={Boolean(errors['settings.approvalThresholdCents'])}
+                    aria-invalid={Boolean(errors['settings.approvalThreshold'])}
                   />
                 </div>
                 <FieldHint>
                   Investigations cite this amount as the policy line for refunds and reshipments.
                   Consequential proposals still require an explicit human decision.
                 </FieldHint>
-                <FieldError>{errors['settings.approvalThresholdCents']}</FieldError>
+                <FieldError>{errors['settings.approvalThreshold']}</FieldError>
               </div>
             </div>
           </div>
