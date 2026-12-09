@@ -19,7 +19,7 @@ function jsonResponse(body: unknown, init: ResponseInit & { cookies?: string[] }
 
 function session(organizationIds: string[] = ['org-1']) {
   return {
-    user: { id: 'user-1', name: 'Avery Quinn', email: 'avery@example.com' },
+    user: { id: 'user-1', name: 'Aarav Mehta', email: 'demo@virtuaops.ai' },
     organizations: organizationIds.map((id) => ({
       id,
       name: `Workspace ${id}`,
@@ -50,7 +50,7 @@ function createHarness(handler: Handler) {
   const client = new VirtuaOpsApiClient(
     {
       apiUrl: 'http://api.test',
-      email: 'avery@example.com',
+      email: 'demo@virtuaops.ai',
       password: 'correct-horse-battery',
       organizationId: 'org-1',
     },
@@ -92,7 +92,7 @@ describe('VirtuaOpsApiClient', () => {
     const { client, calls } = createHarness(bootstrapHandler());
 
     const workspace = await client.getWorkspace();
-    expect(workspace.user.email).toBe('avery@example.com');
+    expect(workspace.user.email).toBe('demo@virtuaops.ai');
     expect(workspace.organization.id).toBe('org-1');
     expect(workspace.detail).toMatchObject({ id: 'org-1', role: 'ADMIN' });
     expect(client.organizationName).toBe('Workspace org-1');
@@ -116,14 +116,14 @@ describe('VirtuaOpsApiClient', () => {
     const { client, calls } = createHarness((call) => {
       if (call.url.endsWith('/customers') && call.method === 'POST') {
         expect(call.headers.get('x-csrf-token')).toBe('csrf-1');
-        expect(JSON.parse(call.body!)).toEqual({ name: 'Nadia Patel' });
+        expect(JSON.parse(call.body!)).toEqual({ name: 'Meenal Bansal' });
         return jsonResponse({ data: { id: 'customer-9' } });
       }
       return handler(call);
     });
 
     await client.ensureSession();
-    const created = await client.postData<{ id: string }>('/customers', { name: 'Nadia Patel' });
+    const created = await client.postData<{ id: string }>('/customers', { name: 'Meenal Bansal' });
     expect(created.id).toBe('customer-9');
 
     const write = calls.find((call) => call.method === 'POST' && call.url.endsWith('/customers'))!;

@@ -10,11 +10,11 @@ const ticketFixture = {
   subject: 'Where is my order?',
   status: 'OPEN',
   priority: 'HIGH',
-  category: 'SHIPPING',
+  category: 'DELIVERY_ISSUE',
   version: 4,
-  customer: { id: 'customer-1', name: 'Nadia Patel', email: 'nadia@example.com' },
-  assignee: { id: 'user-1', name: 'Avery Quinn' },
-  order: { id: 'order-1', orderNumber: 'ORD-1029', status: 'SHIPPED' },
+  customer: { id: 'customer-1', name: 'Meenal Bansal', email: 'meenal@example.com' },
+  assignee: { id: 'user-1', name: 'Rohan Verma' },
+  order: { id: 'order-1', orderNumber: 'NAR-1093', status: 'SHIPPED' },
   slaDueAt: '2026-12-08T10:00:00.000Z',
   updatedAt: '2026-12-07T10:00:00.000Z',
   _count: { messages: 3, approvals: 1 },
@@ -24,11 +24,11 @@ const ticketFixture = {
 function fakeApi() {
   const api = {
     getWorkspace: vi.fn(async () => ({
-      user: { id: 'user-1', name: 'Avery Quinn', email: 'avery@example.com' },
+      user: { id: 'user-1', name: 'Rohan Verma', email: 'demo@virtuaops.ai' },
       organization: {
         id: 'org-1',
-        name: 'Northstar Supply Co.',
-        slug: 'northstar-supply',
+        name: 'Narmada Home & Living',
+        slug: 'narmada-home-living',
         role: 'OWNER',
       },
       detail: { role: 'OWNER', permissions: ['tickets:read', 'tickets:write'] },
@@ -151,7 +151,7 @@ describe('VirtuaOps MCP server', () => {
     expect(payload.tickets[0]).toMatchObject({
       id: 'ticket-1',
       number: 1032,
-      assignee: 'Avery Quinn',
+      assignee: 'Rohan Verma',
       messages: 3,
       latestRun: { id: 'run-1', status: 'WAITING_FOR_APPROVAL' },
     });
@@ -167,7 +167,7 @@ describe('VirtuaOps MCP server', () => {
       user: { email: string };
       detail: { role: string; permissions: string[] };
     };
-    expect(payload.user.email).toBe('avery@example.com');
+    expect(payload.user.email).toBe('demo@virtuaops.ai');
     expect(payload.detail.role).toBe('OWNER');
     expect(payload.detail.permissions).toContain('tickets:write');
   });
@@ -178,7 +178,7 @@ describe('VirtuaOps MCP server', () => {
 
     const result = (await client.callTool({
       name: 'create_customer',
-      arguments: { name: 'Nadia Patel', email: 'nadia@example.com' },
+      arguments: { name: 'Meenal Bansal', email: 'meenal@example.com' },
     })) as CallToolResult;
 
     expect(result.isError).toBe(true);
