@@ -55,11 +55,15 @@ enum OrderStatus {
 enum ShipmentStatus {
   PENDING
   LABEL_CREATED
+  PICKED_UP
   IN_TRANSIT
   OUT_FOR_DELIVERY
   DELIVERED
+  DELAYED
   FAILED
+  RETURN_TO_ORIGIN
   RETURNED
+  LOST
 }
 
 enum TicketStatus {
@@ -80,13 +84,34 @@ enum TicketPriority {
 
 enum TicketCategory {
   ORDER_STATUS
+  PAYMENT
   DELIVERY_ISSUE
   REFUND_REQUEST
   RETURN_REQUEST
   PRODUCT_QUESTION
+  PRODUCT_ISSUE
   BILLING
   ACCOUNT
   OTHER
+}
+
+enum PaymentMethod {
+  UPI
+  CASH_ON_DELIVERY
+  CREDIT_CARD
+  DEBIT_CARD
+  NET_BANKING
+  WALLET
+  NEFT
+  IMPS
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  PARTIALLY_REFUNDED
+  REFUNDED
 }
 
 enum TicketChannel {
@@ -207,7 +232,14 @@ model Organization {
   slug           String              @unique
   logoUrl        String?
   plan           Plan                @default(GROWTH)
-  timezone       String              @default("UTC")
+  timezone       String              @default("Asia/Kolkata")
+  locale         String              @default("en-IN") @db.VarChar(10)
+  currency       String              @default("INR") @db.VarChar(3)
+  country        String              @default("IN") @db.VarChar(2)
+  gstin          String?
+  billingState   String?
+  billingAddress Json?
+  isDemo         Boolean             @default(false)
   ticketSequence Int                 @default(1000)
   settings       Json                @default("{}")
   createdAt      DateTime            @default(now())
@@ -218,6 +250,8 @@ model Organization {
   customers      Customer[]
   products       Product[]
   orders         Order[]
+  payments       Payment[]
+  invoices       Invoice[]
   shipments      Shipment[]
   tickets        Ticket[]
   messages       Message[]
@@ -247,6 +281,7 @@ model User {
   emailVerifiedAt    DateTime?
   lastLoginAt        DateTime?
   isActive           Boolean             @default(true)
+  isDemo             Boolean             @default(false)
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt
   memberships        Membership[]
@@ -326,10 +361,13 @@ model Customer {
   email          String
   phone          String?
   company        String?
+  gstin          String?
+  address        Json?
   status         CustomerStatus @default(ACTIVE)
   notes          String?
   tags           String[]       @default([])
   metadata       Json           @default("{}")
+  isDemo         Boolean        @default(false)
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @updatedAt
   deletedAt      DateTime?
@@ -348,10 +386,13 @@ model Product {
   sku            String
   name           String
   description    String?
-  priceCents     Int
-  currency       String       @default("USD") @db.VarChar(3)
+  price          Decimal      @db.Decimal(12, 2)
+  currency       String       @default("INR") @db.VarChar(3)
+  hsnCode        String?
+  gstRate        Decimal      @default(18) @db.Decimal(5, 2)
   imageUrl       String?
   active         Boolean      @default(true)
+  isDemo         Boolean      @default(false)
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -367,17 +408,21 @@ model Order {
   customerId      String
   orderNumber     String
   status          OrderStatus  @default(PENDING)
-  totalCents      Int
-  currency        String       @default("USD") @db.VarChar(3)
+  total           Decimal      @db.Decimal(14, 2)
+  currency        String       @default("INR") @db.VarChar(3)
+  placeOfSupply   String?
   placedAt        DateTime     @default(now())
   shippingAddress Json
   notes           String?
   metadata        Json         @default("{}")
+  isDemo          Boolean      @default(false)
   createdAt       DateTime     @default(now())
   updatedAt       DateTime     @updatedAt
   organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   customer        Customer     @relation(fields: [customerId], references: [id], onDelete: Restrict)
   items           OrderItem[]
+  payments        Payment[]
+  invoice         Invoice?
   shipments       Shipment[]
   tickets         Ticket[]
 
@@ -393,12 +438,67 @@ model OrderItem {
   nameSnapshot   String
   skuSnapshot    String
   quantity       Int
-  unitPriceCents Int
+  unitPrice      Decimal  @db.Decimal(12, 2)
+  hsnCode        String?
+  gstRate        Decimal  @default(18) @db.Decimal(5, 2)
   order          Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
   product        Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
 
   @@index([orderId])
   @@index([productId])
+}
+
+model Payment {
+  id             String        @id @default(cuid())
+  organizationId String
+  orderId        String
+  method         PaymentMethod
+  status         PaymentStatus @default(PENDING)
+  amount         Decimal       @db.Decimal(14, 2)
+  currency       String        @default("INR") @db.VarChar(3)
+  reference      String        @unique
+  provider       String?
+  notes          String?
+  paidAt         DateTime?
+  refundedAmount Decimal?      @db.Decimal(14, 2)
+  metadata       Json          @default("{}")
+  isDemo         Boolean       @default(false)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  order          Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, status, createdAt])
+  @@index([organizationId, method])
+  @@index([orderId])
+}
+
+model Invoice {
+  id             String       @id @default(cuid())
+  organizationId String
+  orderId        String       @unique
+  invoiceNumber  String
+  invoiceDate    DateTime     @default(now())
+  placeOfSupply  String
+  gstin          String?
+  taxableAmount  Decimal      @db.Decimal(14, 2)
+  cgst           Decimal      @default(0) @db.Decimal(14, 2)
+  sgst           Decimal      @default(0) @db.Decimal(14, 2)
+  igst           Decimal      @default(0) @db.Decimal(14, 2)
+  totalTax       Decimal      @default(0) @db.Decimal(14, 2)
+  totalAmount    Decimal      @db.Decimal(14, 2)
+  currency       String       @default("INR") @db.VarChar(3)
+  billingAddress Json
+  shippingAddress Json
+  notice         String       @default("Demo invoice — not a tax document")
+  isDemo         Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  order          Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, invoiceNumber])
+  @@index([organizationId, invoiceDate])
 }
 
 model Shipment {
@@ -413,6 +513,7 @@ model Shipment {
   deliveredAt         DateTime?
   lastLocation        String?
   events              Json           @default("[]")
+  isDemo              Boolean        @default(false)
   createdAt           DateTime       @default(now())
   updatedAt           DateTime       @updatedAt
   organization        Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
