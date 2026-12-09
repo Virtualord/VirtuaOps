@@ -60,7 +60,7 @@ interface OrderRecord {
   id: string;
   orderNumber: string;
   status: string;
-  totalCents: number;
+  total: string;
   currency: string;
   placedAt?: string;
   customer?: { id?: string; name?: string; email?: string };
@@ -175,7 +175,7 @@ function summarizeOrder(order: OrderRecord) {
     id: order.id,
     orderNumber: order.orderNumber,
     status: order.status,
-    totalCents: order.totalCents,
+    total: order.total,
     currency: order.currency,
     placedAt: order.placedAt ?? null,
     customer: order.customer
