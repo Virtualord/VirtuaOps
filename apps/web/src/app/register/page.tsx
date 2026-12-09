@@ -92,7 +92,7 @@ export default function RegisterPage() {
                     <Input
                       id="name"
                       autoComplete="name"
-                      placeholder="Aarav Mehta"
+                      placeholder="Aditya Patkar"
                       className="pl-10"
                       {...form.register('name')}
                       aria-invalid={Boolean(form.formState.errors.name)}

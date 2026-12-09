@@ -19,7 +19,7 @@ function jsonResponse(body: unknown, init: ResponseInit & { cookies?: string[] }
 
 function session(organizationIds: string[] = ['org-1']) {
   return {
-    user: { id: 'user-1', name: 'Aarav Mehta', email: 'demo@virtuaops.ai' },
+    user: { id: 'user-1', name: 'Aditya Patkar', email: 'demo@virtuaops.ai' },
     organizations: organizationIds.map((id) => ({
       id,
       name: `Workspace ${id}`,

@@ -64,7 +64,7 @@ export const ORGANIZATIONS: SeedOrganization[] = [
 export const EMPLOYEES: SeedEmployee[] = [
   {
     email: 'demo@virtuaops.ai',
-    name: 'Aarav Mehta',
+    name: 'Aditya Patkar',
     title: 'Head of Operations',
     memberships: [
       { slug: 'narmada-home-living', role: 'OWNER' },

@@ -37,7 +37,7 @@ describe('India-first demo data', () => {
   it('seeds eight employees and gives the demo login ownership of every workspace', () => {
     expect(EMPLOYEES).toHaveLength(8);
     const demo = EMPLOYEES.find((employee) => employee.email === DEMO_EMAIL);
-    expect(demo?.name).toBe('Aarav Mehta');
+    expect(demo?.name).toBe('Aditya Patkar');
     expect(demo?.memberships.map((membership) => membership.slug).sort()).toEqual(
       [...slugs].sort(),
     );

@@ -22,7 +22,7 @@ const config: McpConfig = {
 
 const api = {
   getWorkspace: async () => ({
-    user: { id: 'user-1', name: 'Aarav Mehta', email: 'demo@virtuaops.ai' },
+    user: { id: 'user-1', name: 'Aditya Patkar', email: 'demo@virtuaops.ai' },
     organization: {
       id: 'org-1',
       name: 'Narmada Home & Living',

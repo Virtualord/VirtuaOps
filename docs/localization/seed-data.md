@@ -12,7 +12,7 @@ Password: VirtuaOps!2026
 ```
 
 The demo account keeps the original login email and password. Its display name is
-now `Aarav Mehta`, Head of Operations, and it is `OWNER` of all three demo
+now `Aditya Patkar`, Head of Operations, and it is `OWNER` of all three demo
 organizations. Other demo employees use the reserved `.example` domain and cannot
 receive real email.
 
