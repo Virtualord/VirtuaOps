@@ -1,5 +1,6 @@
 import { prisma } from '@virtuaops/database';
 import type { TriageContext, KnowledgeExcerpt } from '@virtuaops/ai';
+import { isValidMoney, normalizeMoney } from '@virtuaops/shared';
 import { embeddings } from '../clients';
 
 interface KnowledgeRow {
@@ -74,7 +75,7 @@ export async function loadTicketContext(
   const ticket = await prisma.ticket.findFirst({
     where: { id: ticketId, organizationId, deletedAt: null },
     include: {
-      organization: { select: { name: true, settings: true } },
+      organization: { select: { name: true, settings: true, currency: true } },
       customer: true,
       order: {
         include: {
@@ -89,8 +90,10 @@ export async function loadTicketContext(
   if (!ticket) throw new Error(`Ticket ${ticketId} was not found in this organization`);
 
   const settings = (ticket.organization.settings ?? {}) as Record<string, unknown>;
-  const approvalThresholdCents =
-    typeof settings.approvalThresholdCents === 'number' ? settings.approvalThresholdCents : 10_000;
+  const approvalThreshold =
+    typeof settings.approvalThreshold === 'string' && isValidMoney(settings.approvalThreshold)
+      ? normalizeMoney(settings.approvalThreshold)
+      : '10000.00';
 
   const shipment = ticket.order?.shipments[0] ?? null;
   const messages = ticket.messages.slice().reverse();
@@ -110,7 +113,8 @@ export async function loadTicketContext(
       orderId: ticket.order?.id ?? null,
       organization: {
         name: ticket.organization.name,
-        approvalThresholdCents,
+        approvalThreshold,
+        currency: ticket.organization.currency,
       },
       ticket: {
         number: ticket.number,
@@ -135,14 +139,14 @@ export async function loadTicketContext(
         ? {
             orderNumber: ticket.order.orderNumber,
             status: ticket.order.status,
-            totalCents: ticket.order.totalCents,
+            total: ticket.order.total.toString(),
             currency: ticket.order.currency,
             placedAt: ticket.order.placedAt.toISOString(),
             items: ticket.order.items.map((item) => ({
               name: item.nameSnapshot,
               sku: item.skuSnapshot,
               quantity: item.quantity,
-              unitPriceCents: item.unitPriceCents,
+              unitPrice: item.unitPrice.toString(),
             })),
             shippingAddress: ticket.order.shippingAddress,
             notes: ticket.order.notes,

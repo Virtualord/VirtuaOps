@@ -23,13 +23,13 @@ function approvalTypeFor(action: string): ApprovalType | null {
 
 function approvalTitle(input: {
   action: string;
-  amountCents: number | null;
+  amount: string | null;
   currency: string;
   orderNumber: string | null;
   ticketNumber: number;
 }): string {
   if (input.action === 'REFUND') {
-    return `Refund ${formatCurrency(input.amountCents ?? 0, input.currency)} for ${
+    return `Refund ${formatCurrency(input.amount ?? '0', input.currency)} for ${
       input.orderNumber ?? `ticket #${input.ticketNumber}`
     }`;
   }
@@ -103,11 +103,11 @@ export async function runInvestigation(runId: string): Promise<InvestigationResu
       Boolean(approvalType) &&
       (triage.recommendation.approvalRequired || action === 'REFUND' || action === 'RESHIPMENT');
 
-    const amountCents = triage.recommendation.amountCents ?? context.order?.totalCents ?? null;
-    const currency = context.order?.currency ?? 'USD';
+    const amount = triage.recommendation.amount ?? context.order?.total ?? null;
+    const currency = context.order?.currency ?? context.organization.currency;
     const title = approvalTitle({
       action,
-      amountCents,
+      amount,
       currency,
       orderNumber: context.order?.orderNumber ?? null,
       ticketNumber: ticket.number,
@@ -151,7 +151,7 @@ export async function runInvestigation(runId: string): Promise<InvestigationResu
               description: triage.recommendation.rationale.slice(0, 500),
               proposedAction: {
                 action,
-                amountCents,
+                amount,
                 currency,
                 orderId: context.order ? (ticket.orderId ?? null) : null,
                 orderNumber: context.order?.orderNumber ?? null,

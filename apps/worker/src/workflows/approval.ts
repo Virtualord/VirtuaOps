@@ -15,11 +15,8 @@ interface ExecutionOutcome {
 function executionOutcome(approval: Approval): ExecutionOutcome {
   const action = (approval.proposedAction ?? {}) as Record<string, unknown>;
   const amount =
-    typeof action.amountCents === 'number'
-      ? formatCurrency(
-          action.amountCents,
-          typeof action.currency === 'string' ? action.currency : 'USD',
-        )
+    typeof action.amount === 'string'
+      ? formatCurrency(action.amount, typeof action.currency === 'string' ? action.currency : 'INR')
       : null;
 
   switch (approval.type) {

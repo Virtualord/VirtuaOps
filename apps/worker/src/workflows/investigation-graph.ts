@@ -123,7 +123,7 @@ export async function runInvestigationGraph(
         recommendation: {
           action: result.data.recommendation.action,
           approvalRequired: result.data.recommendation.approvalRequired,
-          amountCents: result.data.recommendation.amountCents,
+          amount: result.data.recommendation.amount,
         },
       });
       return { triage: result.data };
