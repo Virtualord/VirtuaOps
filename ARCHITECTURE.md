@@ -139,6 +139,9 @@ Conventions:
 
 - CUID primary keys; UTC timestamps; `createdAt`/`updatedAt`.
 - Enums in PostgreSQL for finite workflow states.
+- Money uses PostgreSQL `Decimal(14,2)` columns and a three-letter currency. Applications exchange canonical decimal strings (`"4299.00"`), and all arithmetic goes through the exact paise helpers in `packages/shared/src/localization/currency.ts`; floating-point money is never persisted or returned.
+- Organizations carry `locale`, `currency`, `country`, `timezone`, `gstin` and `billingState`; demo records also carry `isDemo`. New organizations default to `en-IN`, `INR`, `IN`, `Asia/Kolkata`.
+- Invoices persist taxable value, CGST/SGST/IGST split, place of supply, GSTIN, HSN lines and the `Demo invoice — not a tax document` notice. No government filing or tax calculation service is connected.
 - Soft delete only where recovery is a product need (customers, tickets, documents); all scoped queries filter `deletedAt: null`.
 - Optimistic concurrency through a `version` integer on tickets and approvals, updated with `where: { id, version }`.
 - Composite indexes follow access paths: `(organizationId, status, updatedAt)`, `(organizationId, ticketId, createdAt)`, `(organizationId, assigneeId, status)`.

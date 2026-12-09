@@ -22,16 +22,23 @@ All notable changes to VirtuaOps are documented here. The format follows [Keep a
 - Socket.IO organization rooms, Redis adapter support and TanStack Query invalidation.
 - Docker image and Compose definitions for web, API, worker, migrations and optional MCP/seed profiles.
 - Architecture, database, AI workflow, MCP, deployment and operations documentation.
+- India-first localization: `en-IN`, INR with exact decimal money, `Asia/Kolkata` dates, `+91` phones, six-digit PIN codes, Indian addresses and GST-aware invoice fields.
+- Three fictional Indian demo workspaces — Narmada Home & Living, Deccan Pantry and Kaveri Organics — with eight employees, 26 customers, 24 products, 30 orders, 49 tickets and 18 knowledge documents.
+- Simulated Indian payment methods and courier records with `DEMO-` GSTIN, payment and tracking references, plus a `Demo invoice — not a tax document` notice.
+- Shared localization utilities (`packages/shared/src/localization`) used by the API, worker, web app and seed, with unit and seed-data tests.
 
 ### Fixed
 
-- Approval-threshold handling no longer clamps small refunds; the seeded organization threshold is consistently $100.
+- Approval-threshold handling now uses the organization's configured decimal amount instead of a hard-coded minor-unit cap, so small refunds are not clamped and each demo workspace can set its own limit.
 - Database scripts now load the repository-root `.env`, so the documented `pnpm db:*` commands work from a clean checkout.
 - The outbox relay recovers claims left `PROCESSING` by a crashed worker instead of leaving them stuck indefinitely.
 - The MCP configuration accepts an empty `MCP_API_TOKEN` placeholder on loopback while still requiring a strong token for exposed binds.
 
 ### Changed
 
+- The demo workspace is now India-first: INR replaces USD, `en-IN` replaces the previous US formatting, and demo data uses Indian organizations, employees and customers. This is a replacement of the original American demo dataset, not a relabeling of existing currency values.
+- Money storage moved from integer minor units to PostgreSQL `Decimal(14,2)`; the migration converts existing integer amounts at the documented 100:1 minor-unit ratio and returns decimal strings from the API.
+- AI triage proposals, approval amounts and organization thresholds now use decimal-string `amount` and `approvalThreshold` values with INR.
 - The MCP server authenticates as a real member through the public API rather than using a scope-mapped service token.
 - README, architecture and roadmap now distinguish verified behavior, authored-but-untested Docker paths and planned work.
 

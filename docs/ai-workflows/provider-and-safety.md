@@ -24,7 +24,7 @@ Selection happens once in the worker/client layer from `AI_PROVIDER`. The key is
 
 - summary ≤ 600 characters, rationale ≤ 1,200, customer message ≤ 2,400;
 - 1–8 findings, ≤ 6 risks, ≤ 5 citations;
-- action is one of four values; `amountCents` is a non-negative integer or null;
+- action is one of four values; `amount` is a non-negative decimal string in the organization currency, or null;
 - confidence is 0–1.
 
 The contract forces a customer-ready message and policy citations, which the approval UI displays as evidence. The server still decides whether an approval is required; it does not trust `approvalRequired` alone for refunds or reshipments.

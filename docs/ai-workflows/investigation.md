@@ -36,7 +36,7 @@ The provider must return strict JSON validated by `triageResultSchema`:
 
 - `classification`: category, priority, sentiment, confidence, factual summary.
 - `analysis`: 1–8 findings, up to 6 risks.
-- `recommendation`: action (`NONE`, `SEND_RESPONSE`, `REFUND`, `RESHIPMENT`), `approvalRequired`, nullable `amountCents`, rationale, customer-ready message.
+- `recommendation`: action (`NONE`, `SEND_RESPONSE`, `REFUND`, `RESHIPMENT`), `approvalRequired`, nullable `amount` as a decimal string, rationale and customer-ready message.
 - `citations`: up to 5 knowledge excerpts.
 
 The NVIDIA adapter retries invalid output twice with a correction message and then fails the run. No partial or unvalidated proposal is written.

@@ -13,7 +13,8 @@ All tenant-scoped routes are nested under `/organizations/:organizationId`. The 
 - Error: `{ "error": { "code", "message", "details"?, "requestId" } }`.
 - Pagination: `page` (default 1), `pageSize` (default 20, max 100), `sort`, `order`, plus resource filters.
 - Timestamps are ISO 8601 UTC.
-- Monetary values are integer minor units (`totalCents`) plus ISO currency.
+- Monetary values are decimal strings with two places (for example `"1299.00"`) plus an ISO currency code (`INR`). Money is stored as PostgreSQL `Decimal(14,2)`, never as a float.
+- Demo defaults are `en-IN`, `INR` and `Asia/Kolkata`.
 
 ## Authentication
 

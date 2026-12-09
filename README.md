@@ -4,6 +4,8 @@
 
 VirtuaOps is a multi-tenant business operations and customer support platform. Support teams use it to investigate customer issues with an AI workflow that reads company knowledge, loads real orders and shipments, proposes resolutions, and requires human approval before sensitive actions are executed.
 
+The demo workspace is **India-first**: `en-IN` locale, INR (`₹`), `Asia/Kolkata` time, Indian addresses and phone numbers, GST-aware invoices and simulated Indian payment and courier records. See [India-first localization](#india-first-localization).
+
 > **Portfolio project status:** the repository is under active development. Features and infrastructure are documented as complete only after they are implemented and verified. See [ROADMAP.md](./ROADMAP.md) for the current, honest status.
 
 ## The problem
@@ -129,7 +131,7 @@ pnpm db:migrate
 pnpm db:seed
 ```
 
-The seed creates a demo organization with realistic customers, orders, shipments, tickets, policies, approvals and AI runs.
+The seed resets only the three known demo workspaces — **Narmada Home & Living** (Bhopal), **Deccan Pantry** (Hyderabad) and **Kaveri Organics** (Mysuru) — and never deletes non-demo organizations. It creates eight named employees, 26 customers, 24 products, 30 orders with simulated payments and shipments, 49 tickets, 18 knowledge documents, plus AI runs, approvals, notifications, audit events and integrations. Re-running it is safe for non-demo data.
 
 ### 4. Run
 
@@ -138,9 +140,21 @@ pnpm dev          # API :4000, web :3000, worker
 pnpm dev:mcp      # MCP server :4100
 ```
 
-Demo login: `demo@virtuaops.ai` / `VirtuaOps!2026`.
+Demo login: `demo@virtuaops.ai` / `VirtuaOps!2026`. The demo user is the owner of all three demo organizations; switch workspace from the organization menu.
 
 The default `.env.example` uses `AI_PROVIDER=mock`, a deterministic local provider that exercises the full investigation, approval and response workflow. Set `AI_PROVIDER=nvidia` and provide `NVIDIA_API_KEY` to use hosted Nemotron inference.
+
+### India-first localization
+
+All defaults live in `packages/shared/src/localization` and are shared by the API, worker, web app and seed:
+
+- `en-IN` locale, English interface, INR currency and `Asia/Kolkata` timezone; the schema is structured so a Hindi locale can be added later.
+- Money is PostgreSQL `Decimal(14,2)` and travels through API responses as canonical decimal strings such as `"4299.00"`. Helpers in `currency.ts` use exact paise integers, never binary floating point. Analytics add lakh/crore short forms.
+- Phone numbers are validated as `+91` mobile numbers, addresses use Indian six-digit PIN codes and the Indian postal line order.
+- GST is computed inclusive of the retail price, with CGST/SGST for intra-state supply and IGST for inter-state supply. Invoices carry GSTIN, HSN, place of supply and the notice `Demo invoice — not a tax document`.
+- Payment methods are UPI, cash on delivery, credit/debit card, net banking, wallet, NEFT and IMPS. Couriers are India Post, Delhivery, Blue Dart, DTDC, Ecom Express and Shadowfax. Every payment reference, tracking number and GSTIN is prefixed `DEMO-`, and no payment, tax or courier integration is real.
+
+Deeper reference: [India market](./docs/localization/india-market.md) · [currency formatting](./docs/localization/currency-formatting.md) · [seed data](./docs/localization/seed-data.md) · [payment methods](./docs/localization/payment-methods.md) · [Indian business workflows](./docs/localization/indian-business-workflows.md).
 
 ### MCP server
 

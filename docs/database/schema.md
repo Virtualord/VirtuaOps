@@ -66,7 +66,7 @@ Retrieval always filters by `organizationId` in SQL and orders by cosine distanc
 
 ## Design constraints
 
-- Money is stored as integer minor units (`totalCents`) with an ISO currency; no floating point.
+- Money is stored as PostgreSQL `Decimal(14,2)` and exchanged as decimal strings with an ISO currency; no floating point.
 - Timestamps are UTC at rest and rendered in the organization timezone.
 - JSON columns hold evidence and provider output, not secrets. Prompt bodies are not persisted by default.
 - Deletes are soft for customers, tickets and knowledge documents; cascades are reserved for tenancy-owned dependent rows.

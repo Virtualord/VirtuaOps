@@ -48,7 +48,7 @@ Migrations must be backward compatible for one release when old and new API vers
 pnpm db:seed
 ```
 
-The seed is destructive: it deletes the demo organization and recreates Northstar Supply Co. with users, customers, orders, shipments, policies, tickets and representative AI runs. It prints the demo credentials and organization ID.
+The seed is idempotent for demo workspaces: it deletes and recreates only the allow-listed demo organizations (`narmada-home-living`, `deccan-pantry`, `kaveri-organics`) and the legacy `northstar-supply` slug. Non-demo organizations are never touched. It creates users, customers, products, orders, payments, invoices, shipments, knowledge documents, policies, tickets and representative AI runs, then prints the demo credentials.
 
 Do not run the seed against a shared database. It is intended for local development, demos and CI.
 

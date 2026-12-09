@@ -98,6 +98,19 @@ Verified means exercised in this environment: API integration tests with Postgre
 - [x] Changelog
 - [ ] Release tag
 
+## Phase 11 — India-first localization
+
+- [x] Shared `en-IN` / INR / `Asia/Kolkata` defaults across API, worker, MCP, web and seed
+- [x] Exact decimal money contract: PostgreSQL `Decimal`, decimal-string API responses, paise-safe helpers
+- [x] Indian digit grouping and lakh/crore analytics formatting
+- [x] `+91` phone validation, six-digit PIN codes and Indian postal address formatting
+- [x] GST-inclusive pricing, CGST/SGST/IGST split, HSN codes and demo invoice notices
+- [x] Simulated Indian payment methods and courier options with `DEMO-` references
+- [x] Three fictional Indian demo workspaces, eight employees and Indian customer/order/ticket data
+- [x] Idempotent demo seed that resets only known demo organizations
+- [ ] Hindi UI translation — locale plumbing is ready; strings are English-only
+- [ ] Real payment gateway, GST filing or courier API integration — deliberately out of scope
+
 ## Explicit non-goals for the portfolio release
 
 - Billing/payment processing.

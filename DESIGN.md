@@ -113,10 +113,11 @@ Live runs show state as a vertical reasoning ledger: classified, retrieved, inve
 
 ## 6. Content voice
 
-- Direct, warm, operationally precise. "Approve $84.00 refund" not "Are you sure you want to proceed?"
+- Direct, warm, operationally precise. "Approve ₹4,299 refund" not "Are you sure you want to proceed?"
+- Use Indian English, INR with the ₹ symbol and Indian digit grouping. Never show a dollar amount or a cents value.
 - Name the consequence and scope. Show the order and customer.
 - Avoid anthropomorphizing the model. Use "AI investigation" and "Recommended action", never "thinking" or "wants".
-- Dates: `6 Dec 2026, 14:32` in local time. Relative timestamps for activity feeds.
+- Dates: `6 Dec 2026, 14:32 IST` in the organization timezone. Relative timestamps for activity feeds.
 - Currency and identifiers are monospaced.
 
 ## 7. Accessibility
