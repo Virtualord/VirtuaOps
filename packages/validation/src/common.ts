@@ -1,6 +1,61 @@
+import {
+  isValidIndianPhone,
+  isValidIndianPinCode,
+  isValidMoney,
+  normalizeIndianPhone,
+  normalizeMoney,
+} from '@virtuaops/shared';
 import { z } from 'zod';
 
 export const idSchema = z.string().trim().min(1).max(64);
+
+/** Indian mobile number in +91, 0-prefixed or bare 10-digit form. */
+export const indianPhoneSchema = z
+  .string()
+  .trim()
+  .min(10, 'Enter a 10-digit Indian mobile number')
+  .max(20)
+  .refine((value) => isValidIndianPhone(value), 'Enter a valid Indian mobile number')
+  .transform((value) => normalizeIndianPhone(value) ?? value);
+
+/** Six-digit Indian PIN code. */
+export const indianPinCodeSchema = z
+  .string()
+  .trim()
+  .refine((value) => isValidIndianPinCode(value), 'Enter a valid six-digit PIN code');
+
+/** Monetary amount as a canonical decimal string, e.g. "1299.00". */
+export const moneySchema = z
+  .union([z.string(), z.number()])
+  .refine((value) => isValidMoney(value), 'Enter a valid amount with up to two decimals')
+  .transform((value) => normalizeMoney(value));
+
+/**
+ * GSTIN values in this demo must be clearly fictional. Real 15-character GSTINs
+ * are deliberately rejected so the product cannot accidentally suggest a tax
+ * registration.
+ */
+export const demoGstinSchema = z
+  .string()
+  .trim()
+  .max(48)
+  .refine(
+    (value) => value === '' || value.startsWith('DEMO-GSTIN-'),
+    'Demo GSTIN values must start with DEMO-GSTIN-',
+  )
+  .optional();
+
+export const indianAddressSchema = z
+  .object({
+    line1: z.string().trim().min(2).max(200),
+    line2: z.string().trim().max(200).optional(),
+    landmark: z.string().trim().max(160).optional(),
+    city: z.string().trim().min(1).max(100),
+    state: z.string().trim().min(1).max(100),
+    pinCode: indianPinCodeSchema,
+    country: z.literal('IN').default('IN'),
+  })
+  .strict();
 
 export const emailSchema = z
   .string()

@@ -77,7 +77,7 @@ authRouter.post(
           settings: {
             supportEmail: input.email,
             aiInvestigationEnabled: true,
-            approvalThresholdCents: 10_000,
+            approvalThreshold: '10000.00',
           },
         },
         select: { id: true },

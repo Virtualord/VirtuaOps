@@ -1,8 +1,22 @@
 import { z } from 'zod';
-import { CUSTOMER_STATUSES, ORDER_STATUSES, SHIPMENT_STATUSES } from '@virtuaops/shared';
-import { emailSchema, idSchema, paginationSchema } from './common';
+import {
+  CUSTOMER_STATUSES,
+  DEFAULT_CURRENCY,
+  ORDER_STATUSES,
+  PAYMENT_METHODS,
+  SHIPMENT_STATUSES,
+} from '@virtuaops/shared';
+import {
+  demoGstinSchema,
+  emailSchema,
+  idSchema,
+  indianAddressSchema,
+  indianPhoneSchema,
+  moneySchema,
+  paginationSchema,
+} from './common';
 
-const phoneSchema = z.string().trim().min(5).max(40).optional();
+const phoneSchema = indianPhoneSchema.optional();
 
 export const customerListQuerySchema = paginationSchema.extend({
   status: z.enum(CUSTOMER_STATUSES).optional(),
@@ -15,6 +29,8 @@ export const createCustomerSchema = z
     email: emailSchema,
     phone: phoneSchema,
     company: z.string().trim().max(120).optional(),
+    gstin: demoGstinSchema,
+    address: indianAddressSchema.optional(),
     notes: z.string().trim().max(2000).optional(),
     status: z.enum(CUSTOMER_STATUSES).default('ACTIVE'),
     tags: z.array(z.string().trim().min(1).max(40)).max(12).default([]),
@@ -46,16 +62,8 @@ export const createOrderSchema = z
       .regex(/^[A-Z0-9-]+$/, 'Use letters, numbers and hyphens'),
     status: z.enum(ORDER_STATUSES).default('PENDING'),
     placedAt: z.iso.datetime().optional(),
-    shippingAddress: z
-      .object({
-        line1: z.string().trim().min(2).max(200),
-        line2: z.string().trim().max(200).optional(),
-        city: z.string().trim().min(1).max(100),
-        region: z.string().trim().min(1).max(100),
-        postalCode: z.string().trim().min(2).max(20),
-        country: z.string().trim().length(2).toUpperCase(),
-      })
-      .strict(),
+    placeOfSupply: z.string().trim().min(1).max(100).optional(),
+    shippingAddress: indianAddressSchema,
     items: z
       .array(
         z
@@ -85,13 +93,29 @@ export const createProductSchema = z
     sku: z.string().trim().toUpperCase().min(2).max(40),
     name: z.string().trim().min(2).max(120),
     description: z.string().trim().max(1000).optional(),
-    priceCents: z.coerce.number().int().min(0).max(100_000_000),
-    currency: z.string().trim().length(3).toUpperCase().default('USD'),
+    price: moneySchema,
+    currency: z.string().trim().length(3).toUpperCase().default(DEFAULT_CURRENCY),
+    hsnCode: z
+      .string()
+      .trim()
+      .regex(/^\d{4,8}$/, 'Use a 4–8 digit HSN code')
+      .optional(),
+    gstRate: z.coerce.number().min(0).max(28).default(18),
     active: z.boolean().default(true),
   })
   .strict();
 
 export const updateProductSchema = createProductSchema.partial().strict();
+
+export const createPaymentSchema = z
+  .object({
+    orderId: idSchema,
+    method: z.enum(PAYMENT_METHODS),
+    amount: moneySchema.optional(),
+    reference: z.string().trim().min(4).max(64).optional(),
+    notes: z.string().trim().max(500).optional(),
+  })
+  .strict();
 
 export type CreateCustomerInput = z.infer<typeof createCustomerSchema>;
 export type CreateOrderInput = z.infer<typeof createOrderSchema>;

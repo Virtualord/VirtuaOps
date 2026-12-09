@@ -2,6 +2,12 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { prisma } from '@virtuaops/database';
 import {
+  addMoney,
+  calculateInclusiveGst,
+  DEMO_INVOICE_NOTICE,
+  multiplyMoney,
+} from '@virtuaops/shared';
+import {
   createOrderSchema,
   createProductSchema,
   orderListQuerySchema,
@@ -173,8 +179,7 @@ ordersRouter.get(
           customer: { select: { id: true, name: true, email: true } },
           _count: { select: { items: true, shipments: true, tickets: true } },
         },
-        orderBy:
-          query.sort === 'totalCents' ? { totalCents: query.order } : { placedAt: query.order },
+        orderBy: query.sort === 'total' ? { total: query.order } : { placedAt: query.order },
         skip,
         take,
       }),
@@ -226,10 +231,15 @@ ordersRouter.post(
       throw conflict('One or more products are not available for new orders');
     }
 
-    const currency = products[0]?.currency ?? 'USD';
+    const currency = products[0]?.currency ?? 'INR';
     if (products.some((product) => product.currency !== currency)) {
       throw conflict('All items in an order must use the same currency');
     }
+    const organization = await prisma.organization.findUnique({
+      where: { id: tenant.organizationId },
+      select: { billingState: true, gstin: true },
+    });
+
     const items = products.map((product) => {
       const quantity = quantities.get(product.id) ?? 0;
       return {
@@ -237,12 +247,24 @@ ordersRouter.post(
         nameSnapshot: product.name,
         skuSnapshot: product.sku,
         quantity,
-        unitPriceCents: product.priceCents,
+        unitPrice: product.price,
+        hsnCode: product.hsnCode,
+        gstRate: product.gstRate,
       };
     });
-    const totalCents = items.reduce(
-      (total, item) => total + item.quantity * item.unitPriceCents,
-      0,
+    const total = addMoney(
+      ...items.map((item) => multiplyMoney(item.unitPrice.toString(), item.quantity)),
+    );
+
+    const placeOfSupply = input.placeOfSupply ?? input.shippingAddress.state;
+    const gst = calculateInclusiveGst(
+      items.map((item) => ({
+        unitPrice: item.unitPrice.toString(),
+        quantity: item.quantity,
+        gstRate: item.gstRate.toString(),
+      })),
+      organization?.billingState ?? placeOfSupply,
+      placeOfSupply,
     );
 
     const order = await prisma.$transaction(async (tx) => {
@@ -253,13 +275,38 @@ ordersRouter.post(
           orderNumber: input.orderNumber,
           status: input.status,
           placedAt: input.placedAt ? new Date(input.placedAt) : new Date(),
-          totalCents,
+          total,
           currency,
+          placeOfSupply,
           shippingAddress: input.shippingAddress,
           notes: input.notes,
           items: { create: items },
+          invoice: {
+            create: {
+              organizationId: tenant.organizationId,
+              invoiceNumber: `INV-${input.orderNumber}`,
+              invoiceDate: input.placedAt ? new Date(input.placedAt) : new Date(),
+              placeOfSupply,
+              gstin: organization?.gstin ?? null,
+              taxableAmount: gst.taxableAmount,
+              cgst: gst.cgst,
+              sgst: gst.sgst,
+              igst: gst.igst,
+              totalTax: gst.totalTax,
+              totalAmount: gst.totalAmount,
+              currency,
+              billingAddress: input.shippingAddress,
+              shippingAddress: input.shippingAddress,
+              notice: DEMO_INVOICE_NOTICE,
+              isDemo: true,
+            },
+          },
         },
-        include: { items: true, customer: { select: { id: true, name: true, email: true } } },
+        include: {
+          items: true,
+          invoice: true,
+          customer: { select: { id: true, name: true, email: true } },
+        },
       });
 
       await writeAudit(tx, {
@@ -271,7 +318,7 @@ ordersRouter.post(
         metadata: {
           orderNumber: created.orderNumber,
           customerId: customer.id,
-          totalCents,
+          total,
         },
         ipAddress: req.ip,
         userAgent: req.get('user-agent'),
@@ -306,6 +353,8 @@ ordersRouter.get(
       include: {
         customer: true,
         items: { include: { product: { select: { id: true, sku: true, name: true } } } },
+        payments: { orderBy: { createdAt: 'desc' } },
+        invoice: true,
         shipments: { orderBy: { createdAt: 'desc' } },
         tickets: {
           select: { id: true, number: true, subject: true, status: true, createdAt: true },

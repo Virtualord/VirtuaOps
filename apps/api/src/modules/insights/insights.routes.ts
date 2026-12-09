@@ -1,6 +1,13 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { prisma, type Prisma } from '@virtuaops/database';
+import {
+  addMoney,
+  dateKeyInTimeZone,
+  DEFAULT_TIME_ZONE,
+  isValidMoney,
+  normalizeMoney,
+} from '@virtuaops/shared';
 import { analyticsQuerySchema, auditListQuerySchema } from '@virtuaops/validation';
 import { asyncHandler } from '../../http/async';
 import { notFound } from '../../http/errors';
@@ -14,7 +21,7 @@ import { sanitizeIntegrationConfig } from '../../lib/sanitize';
 export const analyticsRouter = Router({ mergeParams: true });
 
 function dayKey(date: Date): string {
-  return date.toISOString().slice(0, 10);
+  return dateKeyInTimeZone(date, DEFAULT_TIME_ZONE);
 }
 
 function daysBetween(days: number): Date {
@@ -22,6 +29,12 @@ function daysBetween(days: number): Date {
   start.setUTCHours(0, 0, 0, 0);
   start.setUTCDate(start.getUTCDate() - (days - 1));
   return start;
+}
+
+function moneyValue(value: unknown): string {
+  if (typeof value === 'string' && isValidMoney(value)) return normalizeMoney(value);
+  if (typeof value === 'number' && isValidMoney(value)) return normalizeMoney(value);
+  return '0.00';
 }
 
 analyticsRouter.get(
@@ -199,16 +212,12 @@ analyticsRouter.get(
             ).toFixed(1),
           );
 
-    const pendingValueCents = pendingApprovals.reduce((total, approval) => {
-      const action = (approval.proposedAction ?? {}) as Record<string, unknown>;
-      const amount =
-        typeof action.amountCents === 'number'
-          ? action.amountCents
-          : typeof action.costToBusinessCents === 'number'
-            ? action.costToBusinessCents
-            : 0;
-      return total + amount;
-    }, 0);
+    const pendingValue = addMoney(
+      ...pendingApprovals.map((approval) => {
+        const action = (approval.proposedAction ?? {}) as Record<string, unknown>;
+        return moneyValue(action.amount ?? action.costToBusiness);
+      }),
+    );
 
     const executedTools = toolGroups
       .filter((group) => group.status === 'EXECUTED')
@@ -273,7 +282,7 @@ analyticsRouter.get(
         rejected: approvalCount('REJECTED'),
         executed: approvalCount('EXECUTED'),
         failed: approvalCount('FAILED'),
-        pendingValueCents,
+        pendingValue,
         highRiskPending: pendingApprovals.filter((approval) => approval.risk === 'HIGH').length,
       },
       recentTickets,

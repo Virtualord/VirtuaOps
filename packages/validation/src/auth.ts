@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import { emailSchema, passwordSchema, slugSchema } from './common';
+import {
+  DEFAULT_CURRENCY,
+  DEFAULT_LOCALE,
+  DEFAULT_TIME_ZONE,
+  DEFAULT_COUNTRY,
+} from '@virtuaops/shared';
+import { demoGstinSchema, emailSchema, moneySchema, passwordSchema, slugSchema } from './common';
 
 export const registerSchema = z
   .object({
@@ -26,7 +32,10 @@ export const createOrganizationSchema = z
   .object({
     name: z.string().trim().min(2).max(80),
     slug: slugSchema.optional(),
-    timezone: z.string().trim().min(1).max(64).default('UTC'),
+    timezone: z.string().trim().min(1).max(64).default(DEFAULT_TIME_ZONE),
+    locale: z.string().trim().min(2).max(10).default(DEFAULT_LOCALE),
+    currency: z.string().trim().length(3).toUpperCase().default(DEFAULT_CURRENCY),
+    country: z.string().trim().length(2).toUpperCase().default(DEFAULT_COUNTRY),
   })
   .strict();
 
@@ -34,12 +43,17 @@ export const updateOrganizationSchema = z
   .object({
     name: z.string().trim().min(2).max(80).optional(),
     timezone: z.string().trim().min(1).max(64).optional(),
+    locale: z.string().trim().min(2).max(10).optional(),
+    currency: z.string().trim().length(3).toUpperCase().optional(),
+    country: z.string().trim().length(2).toUpperCase().optional(),
+    gstin: demoGstinSchema,
+    billingState: z.string().trim().max(100).optional(),
     settings: z
       .object({
         supportEmail: emailSchema.optional(),
         businessHours: z.string().trim().max(200).optional(),
         aiInvestigationEnabled: z.boolean().optional(),
-        approvalThresholdCents: z.coerce.number().int().min(0).max(10_000_000).optional(),
+        approvalThreshold: moneySchema.optional(),
       })
       .partial()
       .optional(),

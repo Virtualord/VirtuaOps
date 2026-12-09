@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { prisma } from '@virtuaops/database';
+import { addMoney } from '@virtuaops/shared';
 import {
   customerListQuerySchema,
   createCustomerSchema,
@@ -49,6 +50,8 @@ customersRouter.get(
           email: true,
           phone: true,
           company: true,
+          gstin: true,
+          address: true,
           status: true,
           tags: true,
           createdAt: true,
@@ -96,6 +99,8 @@ customersRouter.post(
           email: input.email,
           phone: input.phone,
           company: input.company,
+          gstin: input.gstin,
+          address: input.address,
           notes: input.notes,
           status: input.status,
           tags: input.tags,
@@ -135,7 +140,7 @@ customersRouter.get(
             id: true,
             orderNumber: true,
             status: true,
-            totalCents: true,
+            total: true,
             currency: true,
             placedAt: true,
             _count: { select: { items: true, shipments: true, tickets: true } },
@@ -161,7 +166,7 @@ customersRouter.get(
 
     sendData(res, {
       ...customer,
-      lifetimeValueCents: customer.orders.reduce((total, order) => total + order.totalCents, 0),
+      lifetimeValue: addMoney(...customer.orders.map((order) => order.total.toString())),
     });
   }),
 );

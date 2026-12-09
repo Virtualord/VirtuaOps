@@ -10,12 +10,22 @@ import { errorHandler, notFoundHandler } from './middleware/error-handler';
 import { healthRouter } from './modules/meta/health.routes';
 import { apiRouter } from './routes';
 import { openApiDocument } from './openapi';
+import { serializeDecimals } from './http/serialize';
 
 export function createApp(): express.Express {
   const app = express();
 
   app.disable('x-powered-by');
   app.set('trust proxy', isProduction ? 1 : false);
+
+  // Keep every JSON response on the decimal-string money contract, including
+  // routes that write res.json directly for custom metadata envelopes.
+  app.use((_req, res, next) => {
+    const originalJson = res.json.bind(res);
+    res.json = ((body: unknown) =>
+      originalJson(serializeDecimals(body))) as express.Response['json'];
+    next();
+  });
 
   app.use(
     pinoHttp({
