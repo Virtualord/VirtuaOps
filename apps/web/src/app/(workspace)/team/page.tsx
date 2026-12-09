@@ -353,146 +353,265 @@ export default function TeamPage() {
             />
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] border-separate border-spacing-0 text-left">
-              <thead className="bg-surface-inset/45">
-                <tr className="text-[9.5px] tracking-[0.1em] text-ink-tertiary uppercase">
-                  <th className="px-4 py-2.5 font-medium">Person</th>
-                  <th className="px-3 py-2.5 font-medium">Role</th>
-                  <th className="px-3 py-2.5 font-medium">Status</th>
-                  <th className="px-3 py-2.5 font-medium">Joined</th>
-                  <th className="px-3 py-2.5 font-medium">Last seen</th>
-                  <th className="px-4 py-2.5 text-right font-medium">Access</th>
-                </tr>
-              </thead>
-              <tbody>
-                {members.map((member) => {
-                  const isSelf = member.user.id === currentUserId;
-                  const editable =
-                    canManage &&
-                    !isSelf &&
-                    member.role !== 'OWNER' &&
-                    canManageRole(actorRole as Role, member.role as Role);
-                  return (
-                    <tr key={member.id}>
-                      <td className="border-t border-border px-4 py-3">
-                        <div className="flex items-center gap-2.5">
-                          <Avatar name={member.user.name} size="sm" />
-                          <div className="min-w-0">
-                            <p className="flex items-center gap-1.5 truncate text-[12px] font-medium text-ink">
-                              {member.user.name}
-                              {isSelf ? (
-                                <span className="rounded-full bg-surface-inset px-1.5 py-0.5 font-mono text-[8px] tracking-[0.06em] text-ink-tertiary uppercase">
-                                  You
-                                </span>
-                              ) : null}
-                            </p>
-                            <p className="truncate text-[10px] text-ink-tertiary">
-                              {member.user.email}
-                              {member.title ? ` · ${member.title}` : ''}
-                            </p>
-                          </div>
+          <>
+            <ul className="divide-y divide-border md:hidden">
+              {members.map((member) => {
+                const isSelf = member.user.id === currentUserId;
+                const editable =
+                  canManage &&
+                  !isSelf &&
+                  member.role !== 'OWNER' &&
+                  canManageRole(actorRole as Role, member.role as Role);
+                return (
+                  <li key={member.id} className="px-4 py-3.5">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <Avatar name={member.user.name} size="sm" />
+                        <div className="min-w-0">
+                          <p className="flex items-center gap-1.5 truncate text-[12px] font-medium text-ink">
+                            {member.user.name}
+                            {isSelf ? (
+                              <span className="rounded-full bg-surface-inset px-1.5 py-0.5 font-mono text-[8px] tracking-[0.06em] text-ink-tertiary uppercase">
+                                You
+                              </span>
+                            ) : null}
+                          </p>
+                          <p className="truncate text-[10px] text-ink-tertiary">
+                            {member.user.email}
+                          </p>
+                          {member.title ? (
+                            <p className="truncate text-[10px] text-ink-tertiary">{member.title}</p>
+                          ) : null}
                         </div>
-                      </td>
-                      <td className="border-t border-border px-3 py-3">
-                        {editable ? (
-                          <label className="block">
-                            <span className="sr-only">Role for {member.user.name}</span>
-                            <Select
-                              value={member.role}
-                              disabled={updateMutation.isPending}
-                              onChange={(event) =>
-                                updateMutation.mutate({
-                                  membershipId: member.id,
-                                  payload: { role: event.target.value },
-                                })
-                              }
-                              className="h-8 min-w-32 text-[11px]"
-                            >
-                              {[member.role, ...assignableRoles(actorRole)]
-                                .filter((value, index, list) => list.indexOf(value) === index)
-                                .map((value) => (
-                                  <option key={value} value={value}>
-                                    {ROLE_LABELS[value as Role]}
-                                  </option>
-                                ))}
-                            </Select>
-                          </label>
-                        ) : (
-                          <Badge tone={ROLE_TONE[member.role as Role] ?? 'neutral'}>
-                            {ROLE_LABELS[member.role as Role] ?? member.role}
-                          </Badge>
-                        )}
-                      </td>
-                      <td className="border-t border-border px-3 py-3">
-                        <StatusBadge
-                          meta={
-                            member.status === 'ACTIVE'
-                              ? { label: 'Active', tone: 'success' }
-                              : { label: 'Suspended', tone: 'danger' }
-                          }
-                        />
-                      </td>
-                      <td className="border-t border-border px-3 py-3 font-mono text-[10px] text-ink-tertiary">
-                        {formatDate(member.createdAt)}
-                      </td>
-                      <td className="border-t border-border px-3 py-3 font-mono text-[10px] text-ink-tertiary">
+                      </div>
+                      <StatusBadge
+                        meta={
+                          member.status === 'ACTIVE'
+                            ? { label: 'Active', tone: 'success' }
+                            : { label: 'Suspended', tone: 'danger' }
+                        }
+                        className="h-5 shrink-0 px-2 text-[9px]"
+                      />
+                    </div>
+                    <div className="mt-2.5 flex items-center justify-between gap-2">
+                      {editable ? (
+                        <label className="block">
+                          <span className="sr-only">Role for {member.user.name}</span>
+                          <Select
+                            value={member.role}
+                            disabled={updateMutation.isPending}
+                            onChange={(event) =>
+                              updateMutation.mutate({
+                                membershipId: member.id,
+                                payload: { role: event.target.value },
+                              })
+                            }
+                            className="h-8 min-w-32 text-[11px]"
+                          >
+                            {[member.role, ...assignableRoles(actorRole)]
+                              .filter((value, index, list) => list.indexOf(value) === index)
+                              .map((value) => (
+                                <option key={value} value={value}>
+                                  {ROLE_LABELS[value as Role]}
+                                </option>
+                              ))}
+                          </Select>
+                        </label>
+                      ) : (
+                        <Badge tone={ROLE_TONE[member.role as Role] ?? 'neutral'}>
+                          {ROLE_LABELS[member.role as Role] ?? member.role}
+                        </Badge>
+                      )}
+                      <span className="font-mono text-[9px] text-ink-tertiary">
                         {member.user.lastLoginAt
                           ? formatRelative(member.user.lastLoginAt)
                           : 'Never'}
-                      </td>
-                      <td className="border-t border-border px-4 py-3 text-right">
-                        {editable ? (
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button
-                                variant="ghost"
-                                size="icon-sm"
-                                aria-label={`Manage access for ${member.user.name}`}
-                              >
-                                <MoreHorizontal aria-hidden="true" />
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" className="w-52">
-                              <DropdownMenuLabel>Access for {member.user.name}</DropdownMenuLabel>
-                              <DropdownMenuSeparator />
-                              <DropdownMenuItem
-                                onClick={() =>
+                      </span>
+                      {editable ? (
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label={`Manage access for ${member.user.name}`}
+                            >
+                              <MoreHorizontal aria-hidden="true" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-52">
+                            <DropdownMenuLabel>Access for {member.user.name}</DropdownMenuLabel>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem
+                              onClick={() =>
+                                updateMutation.mutate({
+                                  membershipId: member.id,
+                                  payload: {
+                                    status: member.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE',
+                                  },
+                                })
+                              }
+                            >
+                              {member.status === 'ACTIVE' ? (
+                                <>
+                                  <UserX aria-hidden="true" />
+                                  Suspend access
+                                </>
+                              ) : (
+                                <>
+                                  <UserCheck aria-hidden="true" />
+                                  Restore access
+                                </>
+                              )}
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      ) : null}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full min-w-[760px] border-separate border-spacing-0 text-left">
+                <thead className="bg-surface-inset/45">
+                  <tr className="text-[9.5px] tracking-[0.1em] text-ink-tertiary uppercase">
+                    <th className="px-4 py-2.5 font-medium">Person</th>
+                    <th className="px-3 py-2.5 font-medium">Role</th>
+                    <th className="px-3 py-2.5 font-medium">Status</th>
+                    <th className="px-3 py-2.5 font-medium">Joined</th>
+                    <th className="px-3 py-2.5 font-medium">Last seen</th>
+                    <th className="px-4 py-2.5 text-right font-medium">Access</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {members.map((member) => {
+                    const isSelf = member.user.id === currentUserId;
+                    const editable =
+                      canManage &&
+                      !isSelf &&
+                      member.role !== 'OWNER' &&
+                      canManageRole(actorRole as Role, member.role as Role);
+                    return (
+                      <tr key={member.id}>
+                        <td className="border-t border-border px-4 py-3">
+                          <div className="flex items-center gap-2.5">
+                            <Avatar name={member.user.name} size="sm" />
+                            <div className="min-w-0">
+                              <p className="flex items-center gap-1.5 truncate text-[12px] font-medium text-ink">
+                                {member.user.name}
+                                {isSelf ? (
+                                  <span className="rounded-full bg-surface-inset px-1.5 py-0.5 font-mono text-[8px] tracking-[0.06em] text-ink-tertiary uppercase">
+                                    You
+                                  </span>
+                                ) : null}
+                              </p>
+                              <p className="truncate text-[10px] text-ink-tertiary">
+                                {member.user.email}
+                                {member.title ? ` · ${member.title}` : ''}
+                              </p>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="border-t border-border px-3 py-3">
+                          {editable ? (
+                            <label className="block">
+                              <span className="sr-only">Role for {member.user.name}</span>
+                              <Select
+                                value={member.role}
+                                disabled={updateMutation.isPending}
+                                onChange={(event) =>
                                   updateMutation.mutate({
                                     membershipId: member.id,
-                                    payload: {
-                                      status: member.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE',
-                                    },
+                                    payload: { role: event.target.value },
                                   })
                                 }
+                                className="h-8 min-w-32 text-[11px]"
                               >
-                                {member.status === 'ACTIVE' ? (
-                                  <>
-                                    <UserX aria-hidden="true" />
-                                    Suspend access
-                                  </>
-                                ) : (
-                                  <>
-                                    <UserCheck aria-hidden="true" />
-                                    Restore access
-                                  </>
-                                )}
-                              </DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        ) : (
-                          <ShieldCheck
-                            className="ml-auto size-3.5 text-ink-tertiary/60"
-                            aria-label="Managed at a higher access level"
+                                {[member.role, ...assignableRoles(actorRole)]
+                                  .filter((value, index, list) => list.indexOf(value) === index)
+                                  .map((value) => (
+                                    <option key={value} value={value}>
+                                      {ROLE_LABELS[value as Role]}
+                                    </option>
+                                  ))}
+                              </Select>
+                            </label>
+                          ) : (
+                            <Badge tone={ROLE_TONE[member.role as Role] ?? 'neutral'}>
+                              {ROLE_LABELS[member.role as Role] ?? member.role}
+                            </Badge>
+                          )}
+                        </td>
+                        <td className="border-t border-border px-3 py-3">
+                          <StatusBadge
+                            meta={
+                              member.status === 'ACTIVE'
+                                ? { label: 'Active', tone: 'success' }
+                                : { label: 'Suspended', tone: 'danger' }
+                            }
                           />
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                        </td>
+                        <td className="border-t border-border px-3 py-3 font-mono text-[10px] text-ink-tertiary">
+                          {formatDate(member.createdAt)}
+                        </td>
+                        <td className="border-t border-border px-3 py-3 font-mono text-[10px] text-ink-tertiary">
+                          {member.user.lastLoginAt
+                            ? formatRelative(member.user.lastLoginAt)
+                            : 'Never'}
+                        </td>
+                        <td className="border-t border-border px-4 py-3 text-right">
+                          {editable ? (
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button
+                                  variant="ghost"
+                                  size="icon-sm"
+                                  aria-label={`Manage access for ${member.user.name}`}
+                                >
+                                  <MoreHorizontal aria-hidden="true" />
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end" className="w-52">
+                                <DropdownMenuLabel>Access for {member.user.name}</DropdownMenuLabel>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem
+                                  onClick={() =>
+                                    updateMutation.mutate({
+                                      membershipId: member.id,
+                                      payload: {
+                                        status: member.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE',
+                                      },
+                                    })
+                                  }
+                                >
+                                  {member.status === 'ACTIVE' ? (
+                                    <>
+                                      <UserX aria-hidden="true" />
+                                      Suspend access
+                                    </>
+                                  ) : (
+                                    <>
+                                      <UserCheck aria-hidden="true" />
+                                      Restore access
+                                    </>
+                                  )}
+                                </DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          ) : (
+                            <ShieldCheck
+                              className="ml-auto size-3.5 text-ink-tertiary/60"
+                              aria-label="Managed at a higher access level"
+                            />
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </section>
 

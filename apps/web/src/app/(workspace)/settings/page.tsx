@@ -424,10 +424,10 @@ export default function SettingsPage() {
               return (
                 <article
                   key={integration.id}
-                  className="flex flex-col rounded-card border border-border bg-surface-raised p-4"
+                  className="flex min-w-0 flex-col rounded-card border border-border bg-surface-raised p-4"
                 >
                   <div className="flex items-start justify-between gap-3">
-                    <div>
+                    <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <p className="text-[12.5px] font-semibold text-ink">
                           {PROVIDER_LABELS[integration.provider] ?? integration.provider}
@@ -449,6 +449,7 @@ export default function SettingsPage() {
                       <Button
                         variant={connected ? 'ghost' : 'outline'}
                         size="sm"
+                        className="shrink-0"
                         loading={
                           integrationMutation.isPending &&
                           integrationMutation.variables?.id === integration.id

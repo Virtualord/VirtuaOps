@@ -143,7 +143,41 @@ function AIRunsContent() {
           </div>
         ) : (
           <>
-            <div className="overflow-x-auto">
+            <ul className="divide-y divide-border md:hidden">
+              {runs.map((run) => (
+                <li key={run.id}>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedId(run.id)}
+                    className="focus-ring block w-full px-4 py-3.5 text-left transition-colors hover:bg-surface-inset/50"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[10px] text-ink">{run.id.slice(-8)}</span>
+                      <StatusBadge
+                        meta={AI_RUN_STATUS_META[run.status]}
+                        className="h-5 px-2 text-[9px]"
+                      />
+                    </div>
+                    <p className="mt-1 line-clamp-1 text-[12px] font-medium text-ink">
+                      #{run.ticket.number} · {run.ticket.subject}
+                    </p>
+                    <p className="mt-0.5 text-[10px] text-ink-tertiary">
+                      {run.ticket.customer.name} ·{' '}
+                      {run.model?.replace('nvidia/', '') ?? 'model n/a'}
+                    </p>
+                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[9px] text-ink-tertiary">
+                      <span>{run.currentStep?.replaceAll('_', ' ') ?? 'No step'}</span>
+                      <span>{run._count?.toolExecutions ?? 0} tools</span>
+                      {run.approvals[0] ? (
+                        <span>{run.approvals[0].status.toLowerCase()}</span>
+                      ) : null}
+                      <span className="ml-auto">{formatRelative(run.createdAt)}</span>
+                    </div>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <div className="hidden overflow-x-auto md:block">
               <table className="w-full min-w-[820px] border-separate border-spacing-0 text-left">
                 <thead className="bg-surface-inset/45">
                   <tr className="text-[9.5px] tracking-[0.1em] text-ink-tertiary uppercase">
@@ -173,7 +207,7 @@ function AIRunsContent() {
                             />
                           </span>
                           <span className="mt-0.5 block truncate text-[9.5px] text-ink-tertiary">
-                            {run.model.replace('nvidia/', '')}
+                            {run.model?.replace('nvidia/', '') ?? 'model n/a'}
                           </span>
                         </button>
                       </td>

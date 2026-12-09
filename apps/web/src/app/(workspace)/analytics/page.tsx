@@ -189,7 +189,7 @@ export default function AnalyticsPage() {
       </div>
 
       <div className="grid gap-3 xl:grid-cols-12">
-        <section className="card p-5 lg:p-6 xl:col-span-8">
+        <section className="card min-w-0 p-5 lg:p-6 xl:col-span-8">
           <SectionHeading
             title={`Ticket flow · ${range} days`}
             description="Created against resolved. The gap is work in progress."
@@ -218,8 +218,8 @@ export default function AnalyticsPage() {
           </div>
         </section>
 
-        <div className="space-y-3 xl:col-span-4">
-          <section className="panel p-5">
+        <div className="min-w-0 space-y-3 xl:col-span-4">
+          <section className="panel min-w-0 p-5">
             <SectionHeading
               title="Priority mix"
               description="Open and historical tickets by urgency."
@@ -322,12 +322,12 @@ export default function AnalyticsPage() {
       </div>
 
       <div className="grid gap-3 xl:grid-cols-12">
-        <section className="panel p-5 lg:p-6 xl:col-span-7">
+        <section className="panel min-w-0 p-5 lg:p-6 xl:col-span-7">
           <SectionHeading
             title="Tickets by category"
             description="Where demand concentrates across the operation."
           />
-          <div className="mt-4 h-[300px]">
+          <div className="mt-4 h-[300px] min-w-0">
             {categoryData.length === 0 ? (
               <p className="flex h-full items-center justify-center text-[12px] text-ink-secondary">
                 No categorized tickets yet.
@@ -381,7 +381,7 @@ export default function AnalyticsPage() {
           </div>
         </section>
 
-        <section className="panel p-5 xl:col-span-5">
+        <section className="panel min-w-0 p-5 xl:col-span-5">
           <SectionHeading
             title="SLA watch"
             description="Open tickets closest to or past their target."

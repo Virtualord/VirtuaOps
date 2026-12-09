@@ -126,7 +126,46 @@ function CustomersContent() {
           </div>
         ) : (
           <>
-            <div className="overflow-x-auto">
+            <ul className="divide-y divide-border md:hidden">
+              {customers.map((customer) => (
+                <li key={customer.id}>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedId(customer.id)}
+                    className="focus-ring block w-full px-4 py-3.5 text-left transition-colors hover:bg-surface-inset/50"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="flex items-center gap-2 truncate text-[12.5px] font-medium text-ink">
+                          {customer.name}
+                          <ArrowUpRight
+                            className="size-3 shrink-0 text-ink-tertiary"
+                            aria-hidden="true"
+                          />
+                        </p>
+                        <p className="mt-0.5 truncate text-[10.5px] text-ink-tertiary">
+                          {customer.email}
+                        </p>
+                      </div>
+                      <span className="shrink-0">
+                        <StatusBadge
+                          meta={CUSTOMER_STATUS_META[customer.status]}
+                          className="h-5 px-2 text-[9px]"
+                        />
+                      </span>
+                    </div>
+                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-ink-tertiary">
+                      <span className="truncate">{customer.company ?? 'No company'}</span>
+                      <span className="ml-auto font-mono">
+                        {customer._count?.orders ?? 0} orders · {customer._count?.tickets ?? 0}{' '}
+                        tickets
+                      </span>
+                    </div>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <div className="hidden overflow-x-auto md:block">
               <table className="w-full min-w-[720px] border-separate border-spacing-0 text-left">
                 <thead className="bg-surface-inset/45">
                   <tr className="text-[9.5px] tracking-[0.1em] text-ink-tertiary uppercase">

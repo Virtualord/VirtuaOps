@@ -425,7 +425,83 @@ export default function AuditPage() {
           </div>
         ) : (
           <>
-            <div className="overflow-x-auto">
+            <div className="md:hidden">
+              {groups.map(([day, entries]) => (
+                <div key={day}>
+                  <p className="border-t border-border bg-surface-inset/30 px-4 py-1.5 font-mono text-[8.5px] tracking-[0.12em] text-ink-tertiary uppercase">
+                    {day}
+                  </p>
+                  <ul className="divide-y divide-border">
+                    {entries.map((log) => {
+                      const Icon = actorIcon(log.actorType);
+                      const metadata = Object.entries(log.metadata ?? {}).slice(0, 2);
+                      return (
+                        <li key={log.id}>
+                          <button
+                            type="button"
+                            onClick={() => setSelected(log)}
+                            className="focus-ring flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-surface-inset/40"
+                          >
+                            <span className="mt-0.5 shrink-0">
+                              {log.actor ? (
+                                <Avatar name={log.actor.name} size="xs" />
+                              ) : (
+                                <span className="grid size-6 place-items-center rounded-full bg-surface-inset text-ink-tertiary">
+                                  <Icon className="size-3" aria-hidden="true" />
+                                </span>
+                              )}
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="flex items-center justify-between gap-2">
+                                <span className="truncate text-[11.5px] font-medium text-ink">
+                                  {log.actor?.name ??
+                                    (log.actorType === 'AI' ? 'AI workflow' : 'System')}
+                                </span>
+                                <span className="shrink-0 font-mono text-[9px] text-ink-tertiary">
+                                  {new Intl.DateTimeFormat('en-IN', {
+                                    hour: '2-digit',
+                                    minute: '2-digit',
+                                    second: '2-digit',
+                                    hour12: false,
+                                    timeZone: DEFAULT_TIME_ZONE,
+                                  }).format(new Date(log.createdAt))}
+                                </span>
+                              </span>
+                              <span className="mt-0.5 block truncate text-[11px] text-ink-secondary">
+                                {humanize(log.action.replaceAll('.', ' '))}
+                              </span>
+                              <span className="mt-1 flex flex-wrap items-center gap-1.5">
+                                <StatusBadge
+                                  meta={{
+                                    label: humanize(log.entityType),
+                                    tone: ENTITY_TONE[log.entityType] ?? 'neutral',
+                                  }}
+                                  className="h-5 px-2 text-[9px]"
+                                />
+                                {metadata.length > 0 ? (
+                                  <span className="truncate font-mono text-[8.5px] text-ink-tertiary">
+                                    {metadata
+                                      .map(
+                                        ([key, value]) =>
+                                          `${key}: ${typeof value === 'object' ? '{…}' : String(value)}`,
+                                      )
+                                      .join(' · ')}
+                                  </span>
+                                ) : null}
+                                <span className="ml-auto shrink-0 font-mono text-[8.5px] text-ink-tertiary">
+                                  {formatRelative(log.createdAt)}
+                                </span>
+                              </span>
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              ))}
+            </div>
+            <div className="hidden overflow-x-auto md:block">
               <table className="w-full min-w-[900px] border-separate border-spacing-0 text-left">
                 <thead className="bg-surface-inset/45">
                   <tr className="text-[9.5px] tracking-[0.1em] text-ink-tertiary uppercase">

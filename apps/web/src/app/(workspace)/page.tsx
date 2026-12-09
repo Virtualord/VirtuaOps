@@ -47,7 +47,7 @@ function DashboardSkeleton() {
       </div>
       <div className="grid gap-3 xl:grid-cols-12">
         <Skeleton className="h-[380px] rounded-panel xl:col-span-8" />
-        <div className="space-y-3 xl:col-span-4">
+        <div className="min-w-0 space-y-3 xl:col-span-4">
           <Skeleton className="h-44 rounded-panel" />
           <Skeleton className="h-52 rounded-panel" />
         </div>
@@ -192,7 +192,7 @@ export default function OverviewPage() {
       </div>
 
       <div className="grid gap-3 xl:grid-cols-12">
-        <section className="card flex flex-col p-5 lg:p-6 xl:col-span-8">
+        <section className="card flex min-w-0 flex-col p-5 lg:p-6 xl:col-span-8">
           <SectionHeading
             title={
               <span className="inline-flex items-center gap-2.5">
@@ -269,7 +269,7 @@ export default function OverviewPage() {
           </div>
         </section>
 
-        <div className="space-y-3 xl:col-span-4">
+        <div className="min-w-0 space-y-3 xl:col-span-4">
           <section className="ink-panel relative overflow-hidden rounded-panel p-5 lg:p-6">
             <div
               className="pointer-events-none absolute -top-12 -right-12 size-40 rounded-full border border-white/10"
@@ -385,7 +385,7 @@ export default function OverviewPage() {
       </div>
 
       <div className="grid gap-3 xl:grid-cols-12">
-        <section className="panel p-5 lg:p-6 xl:col-span-8">
+        <section className="panel min-w-0 p-5 lg:p-6 xl:col-span-8">
           <SectionHeading
             title="Recent tickets"
             description="The newest conversations across every channel."
@@ -399,7 +399,39 @@ export default function OverviewPage() {
               </Link>
             }
           />
-          <div className="mt-4 overflow-x-auto">
+          <ul className="mt-4 space-y-1 sm:hidden">
+            {overview.recentTickets.map((ticket) => (
+              <li key={ticket.id}>
+                <Link
+                  href={`/tickets/${ticket.id}`}
+                  className="focus-ring block rounded-xl px-3 py-2.5 transition-colors hover:bg-surface-inset"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <span className="min-w-0">
+                      <span className="flex items-center gap-2">
+                        <span className="shrink-0 font-mono text-[10px] text-ink-tertiary">
+                          #{ticket.number}
+                        </span>
+                        <span className="truncate text-[12.5px] font-medium text-ink">
+                          {ticket.subject}
+                        </span>
+                      </span>
+                      <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <StatusBadge meta={TICKET_STATUS_META[ticket.status]} />
+                        <span className="truncate text-[10.5px] text-ink-tertiary">
+                          {ticket.customer.name}
+                        </span>
+                      </span>
+                    </span>
+                    <span className="shrink-0 pt-0.5 font-mono text-[10px] text-ink-tertiary">
+                      {formatRelative(ticket.createdAt)}
+                    </span>
+                  </div>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-4 hidden overflow-x-auto sm:block">
             <table className="w-full min-w-[560px] border-separate border-spacing-0 text-left">
               <thead>
                 <tr className="text-[9.5px] tracking-[0.1em] text-ink-tertiary uppercase">
@@ -440,7 +472,7 @@ export default function OverviewPage() {
           </div>
         </section>
 
-        <section className="panel p-5 xl:col-span-4">
+        <section className="panel min-w-0 p-5 xl:col-span-4">
           <SectionHeading
             title="SLA watch"
             description="Tickets closest to their response target."

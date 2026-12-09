@@ -136,7 +136,55 @@ function ApprovalsContent() {
           </div>
         ) : (
           <>
-            <div className="overflow-x-auto">
+            <ul className="divide-y divide-border md:hidden">
+              {approvals.map((approval) => {
+                const amount = approvalAmount(approval);
+                return (
+                  <li key={approval.id}>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedId(approval.id)}
+                      className="focus-ring block w-full px-4 py-3.5 text-left transition-colors hover:bg-surface-inset/50"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <p className="min-w-0 text-[12.5px] font-medium text-ink">
+                          {approval.title}
+                        </p>
+                        <span className="shrink-0 font-mono text-[11.5px] font-medium text-ink">
+                          {amount === null
+                            ? '—'
+                            : formatCurrency(amount, approvalCurrency(approval))}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-[10.5px] text-ink-tertiary">
+                        {APPROVAL_TYPE_LABELS[approval.type]}
+                        {typeof approval.proposedAction?.orderNumber === 'string'
+                          ? ` · ${approval.proposedAction.orderNumber}`
+                          : ''}
+                        {' · '}#{approval.ticket.number}
+                      </p>
+                      <p className="mt-1 line-clamp-1 text-[10.5px] text-ink-secondary">
+                        {approval.ticket.subject}
+                      </p>
+                      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                        <StatusBadge
+                          meta={RISK_META[approval.risk]}
+                          className="h-5 px-2 text-[9px]"
+                        />
+                        <StatusBadge
+                          meta={APPROVAL_STATUS_META[approval.status]}
+                          className="h-5 px-2 text-[9px]"
+                        />
+                        <span className="ml-auto font-mono text-[9px] text-ink-tertiary">
+                          {formatRelative(approval.requestedAt)}
+                        </span>
+                      </div>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="hidden overflow-x-auto md:block">
               <table className="w-full min-w-[760px] border-separate border-spacing-0 text-left">
                 <thead className="bg-surface-inset/45">
                   <tr className="text-[9.5px] tracking-[0.1em] text-ink-tertiary uppercase">

@@ -19,7 +19,7 @@ export function MetricCard({
   return (
     <div
       className={cn(
-        'rounded-card border p-5',
+        'min-w-0 rounded-card border p-4 sm:p-5',
         {
           surface: 'border-border bg-surface-raised',
           inset: 'border-border bg-surface-inset/70',
@@ -59,7 +59,7 @@ export function MetricCard({
       </div>
       <p
         className={cn(
-          'data-number mt-4 text-[2rem] leading-none font-medium tracking-[-0.045em]',
+          'data-number mt-3 text-[clamp(0.9rem,4.5vw,2rem)] leading-none font-medium tracking-[-0.045em] break-words sm:mt-4',
           tone === 'ink' ? 'text-rail-ink' : 'text-ink',
         )}
       >

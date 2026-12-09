@@ -226,73 +226,122 @@ export function TicketQueue({ activeTicketId, compact = false, className }: Tick
             })}
           </ul>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px] border-separate border-spacing-0 text-left">
-              <thead className="sticky top-0 z-10 bg-surface/95 backdrop-blur">
-                <tr className="text-[9.5px] tracking-[0.1em] text-ink-tertiary uppercase">
-                  <th className="px-4 py-2.5 font-medium">Ticket</th>
-                  <th className="px-3 py-2.5 font-medium">Customer</th>
-                  <th className="px-3 py-2.5 font-medium">Status</th>
-                  <th className="px-3 py-2.5 font-medium">Priority</th>
-                  <th className="px-3 py-2.5 font-medium">AI</th>
-                  <th className="px-4 py-2.5 text-right font-medium">Updated</th>
-                </tr>
-              </thead>
-              <tbody>
-                {tickets.map((ticket) => {
-                  const aiRun = ticket.aiRuns[0];
-                  return (
-                    <tr key={ticket.id} className="group">
-                      <td className="border-t border-border px-4 py-3">
-                        <Link
-                          href={`/tickets/${ticket.id}`}
-                          className="focus-ring block rounded-sm"
-                        >
-                          <span className="flex items-center gap-2">
-                            <span className="font-mono text-[10px] text-ink-tertiary">
-                              #{ticket.number}
-                            </span>
-                            <span className="max-w-[320px] truncate text-[12.5px] font-medium text-ink group-hover:underline">
-                              {ticket.subject}
-                            </span>
-                          </span>
-                          <span className="mt-0.5 block max-w-[420px] truncate text-[11px] text-ink-tertiary">
-                            {truncate(ticket.description.replaceAll('\n', ' '), 110)}
-                          </span>
-                        </Link>
-                      </td>
-                      <td className="border-t border-border px-3 py-3">
-                        <span className="block text-[12px] text-ink">{ticket.customer.name}</span>
-                        <span className="block text-[10.5px] text-ink-tertiary">
-                          {ticket.customer.company ?? ticket.customer.email}
-                        </span>
-                      </td>
-                      <td className="border-t border-border px-3 py-3">
-                        <StatusBadge meta={TICKET_STATUS_META[ticket.status]} />
-                      </td>
-                      <td className="border-t border-border px-3 py-3">
-                        <StatusBadge meta={TICKET_PRIORITY_META[ticket.priority]} />
-                      </td>
-                      <td className="border-t border-border px-3 py-3">
-                        {aiRun ? (
-                          <Badge tone={AI_RUN_STATUS_META[aiRun.status].tone}>
-                            {AI_RUN_STATUS_META[aiRun.status].label}
-                          </Badge>
-                        ) : (
-                          <span className="text-[10.5px] text-ink-tertiary">—</span>
-                        )}
-                      </td>
-                      <td className="border-t border-border px-4 py-3 text-right">
+          <>
+            <ul className="divide-y divide-border md:hidden">
+              {tickets.map((ticket) => {
+                const aiRun = ticket.aiRuns[0];
+                return (
+                  <li key={ticket.id}>
+                    <Link
+                      href={`/tickets/${ticket.id}`}
+                      className="focus-ring block px-4 py-3.5 transition-colors hover:bg-surface-inset/50"
+                    >
+                      <div className="flex items-center justify-between gap-2">
                         <span className="font-mono text-[10px] text-ink-tertiary">
+                          #{ticket.number}
+                        </span>
+                        <span className="shrink-0 font-mono text-[9.5px] text-ink-tertiary">
                           {formatRelative(ticket.updatedAt)}
                         </span>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                      </div>
+                      <p className="mt-1 line-clamp-2 text-[12.5px] font-medium text-ink">
+                        {ticket.subject}
+                      </p>
+                      <p className="mt-1 truncate text-[10.5px] text-ink-tertiary">
+                        {ticket.customer.name}
+                        {ticket.customer.company ? ` · ${ticket.customer.company}` : ''}
+                      </p>
+                      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                        <StatusBadge
+                          meta={TICKET_STATUS_META[ticket.status]}
+                          className="h-5 px-2 text-[9px]"
+                        />
+                        <StatusBadge
+                          meta={TICKET_PRIORITY_META[ticket.priority]}
+                          className="h-5 px-2 text-[9px]"
+                        />
+                        {aiRun ? (
+                          <Badge
+                            tone={AI_RUN_STATUS_META[aiRun.status].tone}
+                            className="h-5 px-2 text-[9px]"
+                          >
+                            {AI_RUN_STATUS_META[aiRun.status].label}
+                          </Badge>
+                        ) : null}
+                      </div>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full min-w-[720px] border-separate border-spacing-0 text-left">
+                <thead className="sticky top-0 z-10 bg-surface/95 backdrop-blur">
+                  <tr className="text-[9.5px] tracking-[0.1em] text-ink-tertiary uppercase">
+                    <th className="px-4 py-2.5 font-medium">Ticket</th>
+                    <th className="px-3 py-2.5 font-medium">Customer</th>
+                    <th className="px-3 py-2.5 font-medium">Status</th>
+                    <th className="px-3 py-2.5 font-medium">Priority</th>
+                    <th className="px-3 py-2.5 font-medium">AI</th>
+                    <th className="px-4 py-2.5 text-right font-medium">Updated</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {tickets.map((ticket) => {
+                    const aiRun = ticket.aiRuns[0];
+                    return (
+                      <tr key={ticket.id} className="group">
+                        <td className="border-t border-border px-4 py-3">
+                          <Link
+                            href={`/tickets/${ticket.id}`}
+                            className="focus-ring block rounded-sm"
+                          >
+                            <span className="flex items-center gap-2">
+                              <span className="font-mono text-[10px] text-ink-tertiary">
+                                #{ticket.number}
+                              </span>
+                              <span className="max-w-[320px] truncate text-[12.5px] font-medium text-ink group-hover:underline">
+                                {ticket.subject}
+                              </span>
+                            </span>
+                            <span className="mt-0.5 block max-w-[420px] truncate text-[11px] text-ink-tertiary">
+                              {truncate(ticket.description.replaceAll('\n', ' '), 110)}
+                            </span>
+                          </Link>
+                        </td>
+                        <td className="border-t border-border px-3 py-3">
+                          <span className="block text-[12px] text-ink">{ticket.customer.name}</span>
+                          <span className="block text-[10.5px] text-ink-tertiary">
+                            {ticket.customer.company ?? ticket.customer.email}
+                          </span>
+                        </td>
+                        <td className="border-t border-border px-3 py-3">
+                          <StatusBadge meta={TICKET_STATUS_META[ticket.status]} />
+                        </td>
+                        <td className="border-t border-border px-3 py-3">
+                          <StatusBadge meta={TICKET_PRIORITY_META[ticket.priority]} />
+                        </td>
+                        <td className="border-t border-border px-3 py-3">
+                          {aiRun ? (
+                            <Badge tone={AI_RUN_STATUS_META[aiRun.status].tone}>
+                              {AI_RUN_STATUS_META[aiRun.status].label}
+                            </Badge>
+                          ) : (
+                            <span className="text-[10.5px] text-ink-tertiary">—</span>
+                          )}
+                        </td>
+                        <td className="border-t border-border px-4 py-3 text-right">
+                          <span className="font-mono text-[10px] text-ink-tertiary">
+                            {formatRelative(ticket.updatedAt)}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </div>
 

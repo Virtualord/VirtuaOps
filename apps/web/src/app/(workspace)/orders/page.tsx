@@ -142,7 +142,56 @@ function OrdersContent() {
           </div>
         ) : (
           <>
-            <div className="overflow-x-auto">
+            <ul className="divide-y divide-border md:hidden">
+              {orders.map((order) => (
+                <li key={order.id}>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedId(order.id)}
+                    className="focus-ring block w-full px-4 py-3.5 text-left transition-colors hover:bg-surface-inset/50"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="flex items-center gap-2 font-mono text-[11.5px] font-medium text-ink">
+                          {order.orderNumber}
+                          <ArrowUpRight className="size-3 text-ink-tertiary" aria-hidden="true" />
+                        </p>
+                        <p className="mt-0.5 truncate text-[11px] text-ink-secondary">
+                          {order.customer.name}
+                        </p>
+                      </div>
+                      <span className="shrink-0 text-right">
+                        <span className="block font-mono text-[12px] font-medium text-ink">
+                          {formatCurrency(order.total, order.currency)}
+                        </span>
+                        <span className="mt-1 block">
+                          <StatusBadge
+                            meta={ORDER_STATUS_META[order.status]}
+                            className="h-5 px-2 text-[9px]"
+                          />
+                        </span>
+                      </span>
+                    </div>
+                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[9.5px] text-ink-tertiary">
+                      <span>
+                        {order._count?.items ?? 0} item
+                        {order._count?.items === 1 ? '' : 's'}
+                      </span>
+                      <span>
+                        {order._count?.shipments ?? 0} shipment
+                        {order._count?.shipments === 1 ? '' : 's'}
+                      </span>
+                      <span>
+                        {order._count?.tickets ?? 0} ticket
+                        {order._count?.tickets === 1 ? '' : 's'}
+                      </span>
+                      <span className="ml-auto">{formatDate(order.placedAt)}</span>
+                    </div>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <div className="hidden overflow-x-auto md:block">
               <table className="w-full min-w-[800px] border-separate border-spacing-0 text-left">
                 <thead className="bg-surface-inset/45">
                   <tr className="text-[9.5px] tracking-[0.1em] text-ink-tertiary uppercase">

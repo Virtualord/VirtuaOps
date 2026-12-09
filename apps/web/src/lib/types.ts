@@ -350,7 +350,7 @@ export interface AIRunListItem {
   id: string;
   status: AIRunStatus;
   currentStep: string | null;
-  model: string;
+  model: string | null;
   workflowType?: string;
   startedAt: string | null;
   completedAt: string | null;
