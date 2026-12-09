@@ -16,10 +16,12 @@ export type TicketPriority = (typeof TICKET_PRIORITIES)[number];
 
 export const TICKET_CATEGORIES = [
   'ORDER_STATUS',
+  'PAYMENT',
   'DELIVERY_ISSUE',
   'REFUND_REQUEST',
   'RETURN_REQUEST',
   'PRODUCT_QUESTION',
+  'PRODUCT_ISSUE',
   'BILLING',
   'ACCOUNT',
   'OTHER',
@@ -52,13 +54,38 @@ export type OrderStatus = (typeof ORDER_STATUSES)[number];
 export const SHIPMENT_STATUSES = [
   'PENDING',
   'LABEL_CREATED',
+  'PICKED_UP',
   'IN_TRANSIT',
   'OUT_FOR_DELIVERY',
   'DELIVERED',
+  'DELAYED',
   'FAILED',
+  'RETURN_TO_ORIGIN',
   'RETURNED',
+  'LOST',
 ] as const;
 export type ShipmentStatus = (typeof SHIPMENT_STATUSES)[number];
+
+export const PAYMENT_METHODS = [
+  'UPI',
+  'CASH_ON_DELIVERY',
+  'CREDIT_CARD',
+  'DEBIT_CARD',
+  'NET_BANKING',
+  'WALLET',
+  'NEFT',
+  'IMPS',
+] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+
+export const PAYMENT_STATUSES = [
+  'PENDING',
+  'SUCCESS',
+  'FAILED',
+  'PARTIALLY_REFUNDED',
+  'REFUNDED',
+] as const;
+export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 
 export const APPROVAL_STATUSES = [
   'PENDING',
@@ -157,11 +184,13 @@ export const TICKET_PRIORITY_META: Record<
 
 export const TICKET_CATEGORY_LABELS: Record<TicketCategory, string> = {
   ORDER_STATUS: 'Order status',
-  DELIVERY_ISSUE: 'Delivery issue',
-  REFUND_REQUEST: 'Refund request',
-  RETURN_REQUEST: 'Return request',
+  PAYMENT: 'Payment',
+  DELIVERY_ISSUE: 'Delivery',
+  REFUND_REQUEST: 'Refund',
+  RETURN_REQUEST: 'Return',
   PRODUCT_QUESTION: 'Product question',
-  BILLING: 'Billing',
+  PRODUCT_ISSUE: 'Product issue',
+  BILLING: 'Billing / GST',
   ACCOUNT: 'Account',
   OTHER: 'Other',
 };
@@ -179,11 +208,34 @@ export const ORDER_STATUS_META: Record<OrderStatus, { label: string; tone: Tone 
 export const SHIPMENT_STATUS_META: Record<ShipmentStatus, { label: string; tone: Tone }> = {
   PENDING: { label: 'Pending', tone: 'neutral' },
   LABEL_CREATED: { label: 'Label created', tone: 'neutral' },
+  PICKED_UP: { label: 'Picked up', tone: 'info' },
   IN_TRANSIT: { label: 'In transit', tone: 'info' },
   OUT_FOR_DELIVERY: { label: 'Out for delivery', tone: 'signal' },
   DELIVERED: { label: 'Delivered', tone: 'success' },
+  DELAYED: { label: 'Delayed', tone: 'warning' },
   FAILED: { label: 'Delivery failed', tone: 'danger' },
+  RETURN_TO_ORIGIN: { label: 'Return to origin', tone: 'warning' },
   RETURNED: { label: 'Returned', tone: 'warning' },
+  LOST: { label: 'Lost in transit', tone: 'danger' },
+};
+
+export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
+  UPI: 'UPI',
+  CASH_ON_DELIVERY: 'Cash on delivery',
+  CREDIT_CARD: 'Credit card',
+  DEBIT_CARD: 'Debit card',
+  NET_BANKING: 'Net banking',
+  WALLET: 'Wallet',
+  NEFT: 'NEFT',
+  IMPS: 'IMPS',
+};
+
+export const PAYMENT_STATUS_META: Record<PaymentStatus, { label: string; tone: Tone }> = {
+  PENDING: { label: 'Pending', tone: 'warning' },
+  SUCCESS: { label: 'Paid', tone: 'success' },
+  FAILED: { label: 'Failed', tone: 'danger' },
+  PARTIALLY_REFUNDED: { label: 'Partially refunded', tone: 'info' },
+  REFUNDED: { label: 'Refunded', tone: 'neutral' },
 };
 
 export const APPROVAL_STATUS_META: Record<ApprovalStatus, { label: string; tone: Tone }> = {
