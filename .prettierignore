@@ -5,3 +5,7 @@ coverage
 pnpm-lock.yaml
 packages/database/src/generated
 *.md
+.env.example
+**/Dockerfile
+
+apps/web/next-env.d.ts

@@ -1,106 +1,129 @@
 # VirtuaOps Roadmap
 
-Status legend: `[x]` implemented and verified · `[~]` implemented but pending verification · `[ ]` planned.
+Status legend: `[x]` implemented and verified · `[~]` implemented or authored, but not fully verified · `[ ]` planned.
+
+Verified means exercised in this environment: API integration tests with PostgreSQL/Redis, worker tests, MCP unit tests and a live MCP/API smoke run. Docker and AWS paths are marked accordingly.
 
 ## Phase 0 — Foundation
 
-- [ ] Repository identity, README, architecture and design direction
-- [ ] SECURITY, API, contributing and decision records
-- [ ] Conventional Commits, commitlint, Husky, PR template, CI skeleton
-- [ ] Environment template with no secrets
+- [x] Repository identity, README, architecture and design direction
+- [x] SECURITY, API, contributing and decision records
+- [x] Conventional Commits, commitlint, Husky, PR template, CI
+- [x] Environment template with no secrets
 
 ## Phase 1 — Monorepo and infrastructure
 
-- [ ] pnpm workspace and shared TypeScript config
-- [ ] Next.js 16 web application
-- [ ] Express 5 API with security middleware and health endpoints
-- [ ] Prisma schema and local PostgreSQL + pgvector
-- [ ] Redis and BullMQ worker foundation
-- [ ] Docker Compose dev stack
-- [ ] CI: format, lint, typecheck, test, build
+- [x] pnpm workspace and shared TypeScript config
+- [x] Next.js 16 web application
+- [x] Express 5 API with security middleware and health endpoints
+- [x] Prisma schema and local PostgreSQL + pgvector
+- [x] Redis and BullMQ worker foundation
+- [~] Docker images and Compose stack — authored and syntax-checked; Docker is unavailable in this environment
+- [x] CI: format, lint, typecheck, test, build
 
 ## Phase 2 — Authentication and multi-tenancy
 
-- [ ] Argon2id registration and login
-- [ ] Access JWT and rotating refresh cookies
-- [ ] CSRF protection and rate limits
-- [ ] Organizations, memberships, RBAC
-- [ ] Invitations
-- [ ] Tenant isolation integration tests
+- [x] Argon2id registration and login
+- [x] Access JWT and rotating refresh cookies with reuse detection
+- [x] CSRF protection and rate limits
+- [x] Organizations, memberships, RBAC
+- [x] Invitations
+- [x] Tenant isolation integration tests
 
 ## Phase 3 — Core operations
 
-- [ ] Customers, products, orders, shipments
-- [ ] Tickets, assignments, conversations, internal notes
-- [ ] Audit log and activity
-- [ ] Dashboard/inbox/workspace API and seed data
+- [x] Customers, products, orders, shipments
+- [x] Tickets, assignments, conversations, internal notes
+- [x] Audit log and activity
+- [x] Dashboard/inbox/workspace API and seed data
 
 ## Phase 4 — Premium frontend
 
-- [ ] Design tokens and shadcn-style primitives
-- [ ] Application shell, rail and workspace header
-- [ ] Dashboard, ticket inbox and ticket workspace
-- [ ] Customers, orders and shipment views
-- [ ] Team, knowledge, analytics and settings screens
-- [ ] Responsive, keyboard and reduced-motion QA
+- [x] Design tokens and shadcn-style primitives
+- [x] Application shell, rail and workspace header
+- [x] Dashboard, ticket inbox and ticket workspace
+- [x] Customers, orders and shipment views
+- [x] Team, knowledge, analytics and settings screens
+- [~] Responsive, keyboard and reduced-motion QA — implemented, but not exhaustively audited on real devices
 
 ## Phase 5 — RAG knowledge engine
 
-- [ ] Upload to local/S3 storage
-- [ ] PDF/TXT/Markdown extraction
-- [ ] Chunking and embedding pipeline
-- [ ] pgvector retrieval with tenant filtering
-- [ ] Source attribution and ingestion state
+- [x] Upload to local storage; S3 driver implemented but not exercised against AWS
+- [x] PDF/TXT/Markdown extraction
+- [x] Chunking and embedding pipeline
+- [x] pgvector retrieval with tenant filtering
+- [x] Source attribution and ingestion state
 
 ## Phase 6 — AI agents
 
-- [ ] NVIDIA Nemotron provider and deterministic mock
-- [ ] LangGraph stateful investigation workflow
-- [ ] Zod-validated business tool registry
-- [ ] Persisted runs and checkpoints
-- [ ] AI execution center UI
+- [x] NVIDIA Nemotron provider and deterministic mock
+- [x] LangGraph investigation workflow with durable database checkpoints
+- [~] Model-invoked business tool registry — the current workflow gathers tenant-scoped context in server code; there is no general model-selected tool loop
+- [x] Zod-validated triage output
+- [x] Persisted runs and checkpoints
+- [x] AI execution center UI
 
 ## Phase 7 — Human approval
 
-- [ ] Durable approvals with optimistic transitions
-- [ ] Workflow pause/resume via approval
-- [ ] Independent executor and idempotency
-- [ ] Approval center with evidence and history
+- [x] Durable approvals with optimistic transitions
+- [~] Durable pause — a run waits in `WAITING_FOR_APPROVAL`; the graph is not resumed from a LangGraph checkpointer
+- [x] Independent executor, idempotency and execution history
+- [x] Approval center with evidence and history
+- [x] External side effects honestly recorded as internal demo actions
 
 ## Phase 8 — Distributed processing
 
-- [ ] Transactional outbox publisher
-- [ ] BullMQ workers, retries, backoff, dead-letter
-- [ ] Idempotency keys and graceful shutdown
-- [ ] Admin/replay visibility
+- [x] Transactional outbox publisher with stale-claim recovery
+- [x] BullMQ workers, retries, backoff, failed-job retention
+- [x] Idempotency keys and graceful shutdown
+- [ ] Admin/replay UI for failed queues and outbox events
 
 ## Phase 9 — MCP and real time
 
-- [ ] Tenant-aware MCP Streamable HTTP server
-- [ ] Socket.IO authenticated org rooms
-- [ ] Redis adapter support
-- [ ] Notification center
+- [x] Tenant-aware MCP server over stdio and Streamable HTTP
+- [x] Bearer-protected HTTP transport, health endpoint and read-only mode
+- [x] MCP tools, resources and triage prompt against the public API
+- [x] Socket.IO authenticated organization rooms
+- [x] Redis adapter support
+- [x] Notification center
 
 ## Phase 10 — Production quality
 
-- [ ] OpenTelemetry traces and metrics
-- [ ] Full unit/integration/E2E/evaluation suites
+- [ ] OpenTelemetry traces and metrics — environment placeholders exist; the exporter is not wired
+- [x] Unit and integration tests (Vitest, Supertest)
+- [ ] Playwright end-to-end suite
 - [ ] k6 performance scenarios
-- [ ] AWS ECS infrastructure and deployment docs
-- [ ] Accessibility and visual QA evidence
-- [ ] Changelog and verified release tag
+- [~] AWS ECS deployment docs — topology documented, no infrastructure code or deployment
+- [~] Accessibility and visual QA — keyboard paths and reduced motion implemented; no formal audit artifact
+- [x] Changelog
+- [ ] Release tag
+
+## Phase 11 — India-first localization
+
+- [x] Shared `en-IN` / INR / `Asia/Kolkata` defaults across API, worker, MCP, web and seed
+- [x] Exact decimal money contract: PostgreSQL `Decimal`, decimal-string API responses, paise-safe helpers
+- [x] Indian digit grouping and lakh/crore analytics formatting
+- [x] `+91` phone validation, six-digit PIN codes and Indian postal address formatting
+- [x] GST-inclusive pricing, CGST/SGST/IGST split, HSN codes and demo invoice notices
+- [x] Simulated Indian payment methods and courier options with `DEMO-` references
+- [x] Three fictional Indian demo workspaces, eight employees and Indian customer/order/ticket data
+- [x] Idempotent demo seed that resets only known demo organizations
+- [ ] Hindi UI translation — locale plumbing is ready; strings are English-only
+- [ ] Real payment gateway, GST filing or courier API integration — deliberately out of scope
 
 ## Explicit non-goals for the portfolio release
 
 - Billing/payment processing.
-- Email/SMS delivery infrastructure beyond provider interfaces and in-app fallback.
+- Email/SMS delivery infrastructure beyond in-app notifications and provider interfaces.
 - Training or fine-tuning custom models.
 - Unattended autonomous refunds without approval.
 - Multi-region active-active consistency.
 
-## Next steps
+## Known gaps and next steps
 
-1. Complete verification of the core support workflow.
-2. Add RLS policies and cross-tenant test matrix.
-3. Expand AI evaluation from deterministic scenarios to recorded provider responses.
-4. Build and exercise the AWS deployment workflow with the user's explicit approval.
+1. Exercise the Docker Compose stack on a machine with Docker; publish a build log.
+2. Add RLS policies and a cross-tenant test matrix as defence in depth.
+3. Add a stale-run reaper and an admin replay surface for failed runs/outbox events.
+4. Record live NVIDIA Nemotron responses and build an evaluation set from them; the mock is not a quality benchmark.
+5. Add Playwright flows and a formal accessibility/visual QA pass.
+6. Add Terraform/CDK and a real deploy job only with explicit approval and a budget.
