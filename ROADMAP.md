@@ -2,7 +2,7 @@
 
 Status legend: `[x]` implemented and verified · `[~]` implemented or authored, but not fully verified · `[ ]` planned.
 
-Verified means exercised in this environment: API integration tests with PostgreSQL/Redis, worker tests, MCP unit tests and a live MCP/API smoke run. Docker and AWS paths are marked accordingly.
+Verified means exercised in this environment: API integration tests with PostgreSQL/Redis, worker tests, MCP unit tests, Docker Compose stacks (dev + free/home) with migrations/seed/health checks, Playwright e2e against the Docker stack, a k6 smoke run via Docker, and opt-in live NVIDIA contract probes.
 
 ## Phase 0 — Foundation
 
@@ -18,7 +18,7 @@ Verified means exercised in this environment: API integration tests with Postgre
 - [x] Express 5 API with security middleware and health endpoints
 - [x] Prisma schema and local PostgreSQL + pgvector
 - [x] Redis and BullMQ worker foundation
-- [~] Docker images and Compose stack — authored and syntax-checked; Docker is unavailable in this environment
+- [x] Docker images and Compose stacks — built and exercised locally (dev + free/home): migrations, seed, health checks, MCP health, Playwright e2e
 - [x] CI: format, lint, typecheck, test, build
 
 ## Phase 2 — Authentication and multi-tenancy
@@ -56,9 +56,9 @@ Verified means exercised in this environment: API integration tests with Postgre
 
 ## Phase 6 — AI agents
 
-- [x] NVIDIA Nemotron provider and deterministic mock
-- [x] LangGraph investigation workflow with durable database checkpoints
-- [~] Model-invoked business tool registry — the current workflow gathers tenant-scoped context in server code; there is no general model-selected tool loop
+- [x] NVIDIA Nemotron provider (tool calling) and deterministic mock; live probes passed 3/3 on 2026-12-10 (opt-in suite, contract-level only — not a quality benchmark)
+- [x] LangGraph investigation workflow with a PostgreSQL checkpointer (`PrismaCheckpointSaver`), `interrupt()` approval pause and resume on the same thread
+- [x] Model-invoked business tool registry — bounded loop with Zod-validated arguments, backend tenant authorization, structured results, approval-gated sensitive tools and `ToolExecution` logging
 - [x] Zod-validated triage output
 - [x] Persisted runs and checkpoints
 - [x] AI execution center UI
@@ -66,7 +66,7 @@ Verified means exercised in this environment: API integration tests with Postgre
 ## Phase 7 — Human approval
 
 - [x] Durable approvals with optimistic transitions
-- [~] Durable pause — a run waits in `WAITING_FOR_APPROVAL`; the graph is not resumed from a LangGraph checkpointer
+- [x] Durable pause — the graph interrupts at `await_approval`, persists state in PostgreSQL, and resumes after the database approval is executed or rejected (duplicate-safe)
 - [x] Independent executor, idempotency and execution history
 - [x] Approval center with evidence and history
 - [x] External side effects honestly recorded as internal demo actions
@@ -89,10 +89,10 @@ Verified means exercised in this environment: API integration tests with Postgre
 
 ## Phase 10 — Production quality
 
-- [ ] OpenTelemetry traces and metrics — environment placeholders exist; the exporter is not wired
+- [x] OpenTelemetry traces and metrics — `packages/observability` wired into Next.js instrumentation, Express, BullMQ workers, LangGraph/tools and the NVIDIA adapter (OTLP exporters; disabled by default)
 - [x] Unit and integration tests (Vitest, Supertest)
-- [ ] Playwright end-to-end suite
-- [ ] k6 performance scenarios
+- [x] Playwright end-to-end suite — 8 flows (login, org switching, ticket creation + AI investigation, approval, knowledge upload, resolution, INR display) passing against the Docker dev stack
+- [x] k6 performance scenarios — `scripts/load/tickets.k6.js` smoke/load script executed via the k6 Docker image against the local stack (thresholds passed)
 - [~] AWS ECS deployment docs — topology documented, no infrastructure code or deployment
 - [~] Accessibility and visual QA — keyboard paths and reduced motion implemented; no formal audit artifact
 - [x] Changelog
@@ -121,9 +121,8 @@ Verified means exercised in this environment: API integration tests with Postgre
 
 ## Known gaps and next steps
 
-1. Exercise the Docker Compose stack on a machine with Docker; publish a build log.
-2. Add RLS policies and a cross-tenant test matrix as defence in depth.
-3. Add a stale-run reaper and an admin replay surface for failed runs/outbox events.
-4. Record live NVIDIA Nemotron responses and build an evaluation set from them; the mock is not a quality benchmark.
-5. Add Playwright flows and a formal accessibility/visual QA pass.
-6. Add Terraform/CDK and a real deploy job only with explicit approval and a budget.
+1. Add RLS policies and a cross-tenant test matrix as defence in depth.
+2. Add an admin replay surface for failed runs/outbox events (startup recovery now covers stale runs/approvals).
+3. Record live NVIDIA Nemotron responses and build an evaluation set from them; the mock is not a quality benchmark and the live probes are contract-level only.
+4. Add a formal accessibility/visual QA pass on real devices.
+5. Add Terraform/CDK and a real deploy job only with explicit approval and a budget.
