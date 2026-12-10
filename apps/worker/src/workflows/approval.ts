@@ -2,6 +2,7 @@ import { prisma, type Approval, type Prisma } from '@virtuaops/database';
 import { formatCurrency } from '@virtuaops/shared';
 import { logger } from '../logger';
 import { publishRealtime } from '../realtime';
+import { runInvestigation } from './investigation';
 import { notifyUser, publishNotification, writeAudit } from './support';
 
 interface ExecutionOutcome {
@@ -121,12 +122,13 @@ async function processApproved(approvalId: string): Promise<ApprovalProcessResul
       });
 
       if (approval.run) {
+        // Keep the run paused at its LangGraph interrupt. The graph resume
+        // after this transaction is what completes the run, so a crash here
+        // can be recovered by resuming from the persisted checkpoint.
         await tx.aIRun.updateMany({
           where: { id: approval.run.id, status: 'WAITING_FOR_APPROVAL' },
           data: {
-            status: 'COMPLETED',
             currentStep: 'approval_executed',
-            completedAt: executedAt,
             output: {
               ...((approval.run.output ?? {}) as Record<string, unknown>),
               outcome: 'approval_executed',
@@ -214,18 +216,22 @@ async function processApproved(approvalId: string): Promise<ApprovalProcessResul
         messageId,
         visibility: 'INTERNAL',
       }),
-      ...(approval.run
-        ? [
-            publishRealtime(approval.organizationId, 'ai.run.completed', {
-              runId: approval.run.id,
-              ticketId: approval.ticket.id,
-              status: 'COMPLETED',
-              step: 'approval_executed',
-            }),
-          ]
-        : []),
       ...notificationIds.map((id) => publishNotification(id)),
     ]);
+
+    // Resume the paused LangGraph thread now that the database approval is
+    // EXECUTED. Failures here must not fail the (already committed) approval
+    // execution: startup recovery and duplicate decision jobs resume again.
+    if (approval.run) {
+      try {
+        await runInvestigation(approval.run.id);
+      } catch (error) {
+        logger.warn(
+          { err: error, approvalId, runId: approval.run.id },
+          'approval executed but graph resume failed; recovery will retry',
+        );
+      }
+    }
 
     return { status: 'EXECUTED' };
   } catch (error) {
@@ -276,17 +282,40 @@ async function processRejected(approvalId: string): Promise<ApprovalProcessResul
     return { skipped: true, reason: `status_${approval.status}` };
   }
 
+  // Claim this rejection processing attempt by optimistic version so a
+  // duplicate job cannot create a second rejection message. If a previous
+  // attempt already committed its transaction (crash before graph resume),
+  // only the idempotent resume runs again.
+  const claimed = await prisma.approval.updateMany({
+    where: { id: approval.id, status: 'REJECTED', version: approval.version },
+    data: { version: { increment: 1 } },
+  });
+  if (claimed.count !== 1) return { skipped: true, reason: 'already_claimed' };
+
+  const priorOutput = (approval.run?.output ?? {}) as Record<string, unknown>;
+  if (approval.run && priorOutput.outcome === 'approval_rejected') {
+    try {
+      await runInvestigation(approval.run.id);
+    } catch (error) {
+      logger.warn(
+        { err: error, approvalId, runId: approval.run.id },
+        'duplicate rejection resume failed; recovery will retry',
+      );
+    }
+    return { status: 'REJECTED' };
+  }
+
   const notificationIds: string[] = [];
   let messageId: string | undefined;
 
   await prisma.$transaction(async (tx) => {
     if (approval.run) {
+      // Keep the run paused; the graph resume below completes it from its
+      // persisted checkpoint, exactly as for executed approvals.
       await tx.aIRun.updateMany({
         where: { id: approval.run.id, status: 'WAITING_FOR_APPROVAL' },
         data: {
-          status: 'COMPLETED',
           currentStep: 'approval_rejected',
-          completedAt: new Date(),
           output: {
             ...((approval.run.output ?? {}) as Record<string, unknown>),
             outcome: 'approval_rejected',
@@ -368,18 +397,19 @@ async function processRejected(approvalId: string): Promise<ApprovalProcessResul
       messageId,
       visibility: 'INTERNAL',
     }),
-    ...(approval.run
-      ? [
-          publishRealtime(approval.organizationId, 'ai.run.completed', {
-            runId: approval.run.id,
-            ticketId: approval.ticket.id,
-            status: 'COMPLETED',
-            step: 'approval_rejected',
-          }),
-        ]
-      : []),
     ...notificationIds.map((id) => publishNotification(id)),
   ]);
+
+  if (approval.run) {
+    try {
+      await runInvestigation(approval.run.id);
+    } catch (error) {
+      logger.warn(
+        { err: error, approvalId, runId: approval.run.id },
+        'approval rejected but graph resume failed; recovery will retry',
+      );
+    }
+  }
 
   return { status: 'REJECTED' };
 }
@@ -387,10 +417,24 @@ async function processRejected(approvalId: string): Promise<ApprovalProcessResul
 export async function processApprovalDecision(approvalId: string): Promise<ApprovalProcessResult> {
   const approval = await prisma.approval.findUnique({
     where: { id: approvalId },
-    select: { status: true },
+    select: { status: true, runId: true },
   });
   if (!approval) return { skipped: true, reason: 'not_found' };
   if (approval.status === 'APPROVED') return processApproved(approvalId);
   if (approval.status === 'REJECTED') return processRejected(approvalId);
+  if (approval.status === 'EXECUTED' && approval.runId) {
+    // Duplicate delivery after a crash between execution and graph resume:
+    // resume the paused thread again. The resume claim and LangGraph's
+    // completed-thread check make this idempotent.
+    const run = await prisma.aIRun.findUnique({
+      where: { id: approval.runId },
+      select: { status: true },
+    });
+    if (run && run.status === 'COMPLETED') {
+      return { skipped: true, reason: 'already_resumed' };
+    }
+    const resumed = await runInvestigation(approval.runId);
+    return resumed.approvalId ? { status: 'EXECUTED' } : { skipped: true, reason: resumed.reason };
+  }
   return { skipped: true, reason: `status_${approval.status}` };
 }

@@ -62,7 +62,9 @@ export async function fetchWithRetry(
       );
       await sleep(backoffDelay(attempt, response.headers.get('retry-after')));
     } catch (error) {
-      if (error instanceof ProviderError && !error.retryable) throw error;
+      // ProviderErrors thrown above (final retryable or non-retryable HTTP
+      // failures) already carry the right code/status; never rewrite them.
+      if (error instanceof ProviderError) throw error;
 
       const isTimeout =
         error instanceof DOMException &&

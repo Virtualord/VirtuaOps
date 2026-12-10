@@ -1,12 +1,17 @@
 import { ZodError } from 'zod';
+import { recordModelCall, withSpan } from '@virtuaops/observability';
 import { extractJsonObject, fetchWithRetry } from '../http';
 import type {
   AIProvider,
+  ChatMessage,
+  ChatWithToolsRequest,
+  ChatWithToolsResult,
   GenerateObjectRequest,
   GenerateObjectResult,
   GenerateTextRequest,
   GenerateTextResult,
   TokenUsage,
+  ToolCall,
 } from '../types';
 import { ProviderError } from '../types';
 
@@ -20,9 +25,14 @@ export interface NVIDIAProviderConfig {
   maxTokens: number;
 }
 
+interface ChatToolCall {
+  id?: string;
+  function?: { name?: string; arguments?: unknown };
+}
+
 interface ChatCompletionResponse {
   choices?: Array<{
-    message?: { content?: string | null };
+    message?: { content?: string | null; tool_calls?: ChatToolCall[] };
     finish_reason?: string;
   }>;
   usage?: {
@@ -30,6 +40,64 @@ interface ChatCompletionResponse {
     completion_tokens?: number;
     total_tokens?: number;
   };
+}
+
+type WireMessage = Record<string, unknown>;
+
+function toWireMessage(message: ChatMessage): WireMessage {
+  if (message.role === 'tool') {
+    return {
+      role: 'tool',
+      tool_call_id: message.toolCallId,
+      name: message.name,
+      content: message.content,
+    };
+  }
+  if (message.role === 'assistant') {
+    return {
+      role: 'assistant',
+      content: message.content ?? null,
+      ...(message.toolCalls?.length
+        ? {
+            tool_calls: message.toolCalls.map((call) => ({
+              id: call.id,
+              type: 'function',
+              function: {
+                name: call.name,
+                arguments: JSON.stringify(call.arguments ?? {}),
+              },
+            })),
+          }
+        : {}),
+    };
+  }
+  return { role: message.role, content: message.content };
+}
+
+/**
+ * Parses one raw provider tool call. Malformed argument JSON is preserved as
+ * a structured `parseError` so the executing backend can record the failure
+ * and return it to the model instead of crashing the workflow.
+ */
+export function parseProviderToolCall(raw: ChatToolCall, index: number): ToolCall | null {
+  const name = raw.function?.name;
+  if (!name || typeof name !== 'string') return null;
+  const id = typeof raw.id === 'string' && raw.id.length > 0 ? raw.id : `provider-call-${index}`;
+  const rawArguments = raw.function?.arguments;
+  if (typeof rawArguments === 'string') {
+    if (rawArguments.trim() === '') return { id, name, arguments: {} };
+    try {
+      return { id, name, arguments: JSON.parse(rawArguments) as unknown };
+    } catch {
+      return {
+        id,
+        name,
+        arguments: {},
+        parseError: 'Tool arguments were not valid JSON',
+      };
+    }
+  }
+  return { id, name, arguments: rawArguments ?? {} };
 }
 
 const MAX_OUTPUT_ATTEMPTS = 2;
@@ -146,13 +214,99 @@ export class NVIDIAProvider implements AIProvider {
     };
   }
 
+  async chatWithTools(request: ChatWithToolsRequest): Promise<ChatWithToolsResult> {
+    const startedAt = performance.now();
+    const response = await this.chat(request.messages.map(toWireMessage), {
+      temperature: request.temperature,
+      maxTokens: request.maxTokens,
+      json: false,
+      signal: request.signal,
+      tools: request.tools.map((tool) => ({
+        type: 'function',
+        function: {
+          name: tool.name,
+          description: tool.description,
+          parameters: tool.parameters,
+        },
+      })),
+      toolChoice: request.toolChoice ?? 'auto',
+    });
+
+    const choice = response.choices?.[0];
+    if (!choice?.message) {
+      throw new ProviderError('AI_OUTPUT_INVALID', 'NVIDIA returned no completion choices');
+    }
+
+    const toolCalls = (choice.message.tool_calls ?? [])
+      .map((raw, index) => parseProviderToolCall(raw, index))
+      .filter((call): call is ToolCall => call !== null);
+
+    return {
+      content: choice.message.content ?? null,
+      toolCalls,
+      usage: toUsage(response.usage),
+      latencyMs: Math.round(performance.now() - startedAt),
+      finishReason: choice.finish_reason,
+    };
+  }
+
   private async chat(
-    messages: Array<{ role: string; content: string }>,
+    messages: WireMessage[],
     options: {
       temperature?: number;
       maxTokens?: number;
       json: boolean;
       signal?: AbortSignal;
+      tools?: Array<Record<string, unknown>>;
+      toolChoice?: string;
+      operation?: string;
+    },
+  ): Promise<ChatCompletionResponse> {
+    const operation =
+      options.operation ??
+      (options.tools?.length ? 'chatWithTools' : options.json ? 'generateObject' : 'generateText');
+    const startedAt = performance.now();
+    try {
+      const result = await withSpan(
+        'nvidia.chat_completion',
+        async () => this.chatOnce(messages, options),
+        {
+          'model.provider': this.name,
+          'model.name': this.model,
+          'model.operation': operation,
+          'model.stream': false,
+        },
+      );
+      recordModelCall({
+        provider: this.name,
+        model: this.model,
+        operation,
+        outcome: 'success',
+        durationMs: Math.round(performance.now() - startedAt),
+      });
+      return result;
+    } catch (error) {
+      recordModelCall({
+        provider: this.name,
+        model: this.model,
+        operation,
+        outcome: 'error',
+        durationMs: Math.round(performance.now() - startedAt),
+        errorCode: error instanceof ProviderError ? error.code : 'UNKNOWN',
+      });
+      throw error;
+    }
+  }
+
+  private async chatOnce(
+    messages: WireMessage[],
+    options: {
+      temperature?: number;
+      maxTokens?: number;
+      json: boolean;
+      signal?: AbortSignal;
+      tools?: Array<Record<string, unknown>>;
+      toolChoice?: string;
     },
   ): Promise<ChatCompletionResponse> {
     const url = `${normalizeBaseUrl(this.config.baseUrl)}/chat/completions`;
@@ -165,6 +319,10 @@ export class NVIDIAProvider implements AIProvider {
     };
     if (options.json) {
       body.response_format = { type: 'json_object' };
+    }
+    if (options.tools?.length) {
+      body.tools = options.tools;
+      body.tool_choice = options.toolChoice ?? 'auto';
     }
 
     const response = await fetchWithRetry(

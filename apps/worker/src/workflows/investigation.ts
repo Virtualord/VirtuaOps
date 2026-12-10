@@ -1,52 +1,25 @@
-import { formatCurrency, type TicketStatus } from '@virtuaops/shared';
-import { prisma, type ApprovalType, type Prisma } from '@virtuaops/database';
+import { type TicketStatus } from '@virtuaops/shared';
+import { prisma, type Prisma } from '@virtuaops/database';
 import { ai } from '../clients';
 import { logger } from '../logger';
 import { publishRealtime } from '../realtime';
-import { runInvestigationGraph } from './investigation-graph';
+import {
+  resumeInvestigationGraph,
+  runInvestigationGraph,
+  type InvestigationGraphInput,
+} from './investigation-graph';
+import { recordAiRun } from '@virtuaops/observability';
+import { observabilityConfig } from '../config';
+import { approvalRequirementFor, approvalTitle } from './approval-proposal';
 import { approvalReviewers, notifyUser, publishNotification, writeAudit } from './support';
 
 const TERMINAL_TICKET_STATUSES: TicketStatus[] = ['RESOLVED', 'CLOSED'];
+const STALE_RESUME_MS = 120_000;
 
-function approvalTypeFor(action: string): ApprovalType | null {
-  switch (action) {
-    case 'REFUND':
-      return 'REFUND';
-    case 'RESHIPMENT':
-      return 'RESHIPMENT';
-    case 'SEND_RESPONSE':
-      return 'SEND_RESPONSE';
-    default:
-      return null;
-  }
-}
+type LoadedRun = NonNullable<Awaited<ReturnType<typeof loadRun>>>;
 
-function approvalTitle(input: {
-  action: string;
-  amount: string | null;
-  currency: string;
-  orderNumber: string | null;
-  ticketNumber: number;
-}): string {
-  if (input.action === 'REFUND') {
-    return `Refund ${formatCurrency(input.amount ?? '0', input.currency)} for ${
-      input.orderNumber ?? `ticket #${input.ticketNumber}`
-    }`;
-  }
-  if (input.action === 'RESHIPMENT') {
-    return `Priority reshipment for ${input.orderNumber ?? `ticket #${input.ticketNumber}`}`;
-  }
-  return `Send response for ticket #${input.ticketNumber}`;
-}
-
-export interface InvestigationResult {
-  skipped?: boolean;
-  reason?: string;
-  approvalId?: string;
-}
-
-export async function runInvestigation(runId: string): Promise<InvestigationResult> {
-  const run = await prisma.aIRun.findUnique({
+async function loadRun(runId: string) {
+  return prisma.aIRun.findUnique({
     where: { id: runId },
     include: {
       ticket: {
@@ -56,9 +29,134 @@ export async function runInvestigation(runId: string): Promise<InvestigationResu
       },
     },
   });
+}
+
+async function latestApprovalForRun(runId: string, organizationId: string) {
+  return prisma.approval.findFirst({
+    where: { runId, organizationId },
+    select: { id: true, status: true, decisionNote: true, type: true },
+    orderBy: { requestedAt: 'desc' },
+  });
+}
+
+function isTerminalApprovalStatus(status: string): status is 'EXECUTED' | 'REJECTED' {
+  return status === 'EXECUTED' || status === 'REJECTED';
+}
+
+/**
+ * Resumes a graph that paused at the approval interrupt. The database
+ * approval is the source of truth: resume only happens for EXECUTED or
+ * REJECTED approvals, the claim prevents duplicate resumes, and a graph
+ * that already completed returns without replaying any node.
+ */
+async function resumeAfterApproval(run: LoadedRun): Promise<InvestigationResult> {
+  const ticket = run.ticket!;
+  const approval = await latestApprovalForRun(run.id, run.organizationId);
+  if (!approval || !isTerminalApprovalStatus(approval.status)) {
+    return { skipped: true, reason: 'approval_pending' };
+  }
+
+  let claimed = await prisma.aIRun.updateMany({
+    where: { id: run.id, status: 'WAITING_FOR_APPROVAL' },
+    data: { status: 'RUNNING', currentStep: 'resuming_after_approval' },
+  });
+  if (
+    claimed.count !== 1 &&
+    run.status === 'RUNNING' &&
+    run.currentStep === 'resuming_after_approval'
+  ) {
+    // A previous worker may have died mid-resume. Reclaim only a stale
+    // claim, optimistically keyed on the timestamp we just read.
+    const stale = Date.now() - run.updatedAt.getTime() > STALE_RESUME_MS;
+    if (!stale) return { skipped: true, reason: 'resume_in_progress' };
+    claimed = await prisma.aIRun.updateMany({
+      where: {
+        id: run.id,
+        status: 'RUNNING',
+        currentStep: 'resuming_after_approval',
+        updatedAt: run.updatedAt,
+      },
+      data: { currentStep: 'resuming_after_approval', updatedAt: new Date() },
+    });
+  }
+  if (claimed.count !== 1) return { skipped: true, reason: 'run_already_claimed' };
+
+  const graphInput: InvestigationGraphInput = {
+    organizationId: run.organizationId,
+    ticketId: ticket.id,
+    runId: run.id,
+    threadId: run.threadId,
+  };
+  const result = await resumeInvestigationGraph(graphInput, {
+    approvalId: approval.id,
+    status: approval.status,
+    decisionNote: approval.decisionNote ?? null,
+  });
+
+  if (result.status === 'interrupted') {
+    await prisma.aIRun.updateMany({
+      where: { id: run.id, status: 'RUNNING' },
+      data: { status: 'WAITING_FOR_APPROVAL', currentStep: 'waiting_for_approval' },
+    });
+    return { skipped: true, reason: 'approval_pending' };
+  }
+
+  const outcome = approval.status === 'EXECUTED' ? 'approval_executed' : 'approval_rejected';
+  await prisma.aIRun.updateMany({
+    where: { id: run.id, status: 'RUNNING' },
+    data: {
+      status: 'COMPLETED',
+      currentStep: outcome,
+      completedAt: new Date(),
+      output: {
+        ...((run.output ?? {}) as Record<string, unknown>),
+        outcome,
+        approvalId: approval.id,
+        approvalStatus: approval.status,
+        resumedAfterApproval: true,
+        alreadyCompletedGraph: Boolean(result.alreadyCompleted),
+      } as Prisma.InputJsonValue,
+    },
+  });
+
+  await publishRealtime(run.organizationId, 'ai.run.completed', {
+    runId: run.id,
+    ticketId: ticket.id,
+    status: 'COMPLETED',
+    step: outcome,
+    approvalId: approval.id,
+  }).catch((error: unknown) => {
+    logger.warn({ err: error, runId: run.id }, 'failed to publish resumed run completion');
+  });
+
+  return { approvalId: approval.id };
+}
+
+export interface InvestigationResult {
+  skipped?: boolean;
+  reason?: string;
+  approvalId?: string;
+}
+
+export async function runInvestigation(runId: string): Promise<InvestigationResult> {
+  const run = await loadRun(runId);
 
   if (!run) return { skipped: true, reason: 'run_not_found' };
   if (!run.ticketId || !run.ticket) return { skipped: true, reason: 'ticket_not_found' };
+
+  // Durable resume: a run paused at the approval interrupt continues from
+  // its persisted checkpoint once the database approval is terminal. A
+  // RUNNING run whose approval already executed (crash mid-resume) takes
+  // the same path instead of restarting the investigation.
+  if (run.status === 'WAITING_FOR_APPROVAL') {
+    return resumeAfterApproval(run);
+  }
+  if (run.status === 'RUNNING') {
+    const approval = await latestApprovalForRun(run.id, run.organizationId);
+    if (approval && isTerminalApprovalStatus(approval.status)) {
+      return resumeAfterApproval(run);
+    }
+  }
   if (run.status !== 'QUEUED' && run.status !== 'RUNNING') {
     return { skipped: true, reason: `status_${run.status}` };
   }
@@ -88,20 +186,29 @@ export async function runInvestigation(runId: string): Promise<InvestigationResu
     logger.warn({ err: error, runId: run.id }, 'failed to publish run start');
   });
 
+  const executionStartedAt = performance.now();
   try {
-    const result = await runInvestigationGraph({
+    const graphResult = await runInvestigationGraph({
       organizationId,
       ticketId: ticket.id,
       runId: run.id,
       threadId: run.threadId,
     });
 
-    const { triage, context } = result;
+    // An interrupted result means the graph persisted its state and paused
+    // for approval. The approval row was created idempotently inside the
+    // graph; the transaction below finds it by idempotency key and records
+    // the waiting state without duplicating anything.
+    const interrupted = graphResult.status === 'interrupted';
+    const triage = graphResult.triage;
+    const context = graphResult.context;
+    if (!triage || !context) {
+      throw new Error('Investigation graph finished without a triage result');
+    }
     const action = triage.recommendation.action;
-    const approvalType = approvalTypeFor(action);
-    const requiresApproval =
-      Boolean(approvalType) &&
-      (triage.recommendation.approvalRequired || action === 'REFUND' || action === 'RESHIPMENT');
+    const requirement = approvalRequirementFor(triage);
+    const approvalType = requirement.approvalType;
+    const requiresApproval = interrupted ? true : requirement.requiresApproval;
 
     const amount = triage.recommendation.amount ?? context.order?.total ?? null;
     const currency = context.order?.currency ?? context.organization.currency;
@@ -259,6 +366,16 @@ export async function runInvestigation(runId: string): Promise<InvestigationResu
             summary: triage.classification.summary,
             customerMessage: triage.recommendation.customerMessage,
             externalSideEffect: false,
+            graphInterrupted: interrupted,
+            toolCalls:
+              graphResult.toolRecords.length > 0
+                ? graphResult.toolRecords.map((record) => ({
+                    toolName: record.toolName,
+                    status: record.status,
+                    approvalRequired: record.approvalRequired,
+                    latencyMs: record.latencyMs,
+                  }))
+                : [],
           } as Prisma.InputJsonValue,
           completedAt: approval ? null : new Date(),
         },
@@ -324,8 +441,23 @@ export async function runInvestigation(runId: string): Promise<InvestigationResu
       ...notificationIds.map((id) => publishNotification(id)),
     ]);
 
+    recordAiRun({
+      service: observabilityConfig.serviceName,
+      provider: ai.name,
+      model: ai.model,
+      outcome: finished.approvalId ? 'waiting_for_approval' : 'completed',
+      durationMs: Math.round(performance.now() - executionStartedAt),
+    });
+
     return { approvalId: finished.approvalId };
   } catch (error) {
+    recordAiRun({
+      service: observabilityConfig.serviceName,
+      provider: ai.name,
+      model: ai.model,
+      outcome: 'failed',
+      durationMs: Math.round(performance.now() - executionStartedAt),
+    });
     const message = error instanceof Error ? error.message : String(error);
     logger.error({ err: error, runId: run.id, ticketId: ticket.id }, 'AI investigation failed');
 

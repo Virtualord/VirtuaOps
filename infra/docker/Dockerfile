@@ -31,6 +31,7 @@ COPY apps/worker/package.json ./apps/worker/package.json
 COPY packages/ai/package.json ./packages/ai/package.json
 COPY packages/config/package.json ./packages/config/package.json
 COPY packages/database/package.json ./packages/database/package.json
+COPY packages/observability/package.json ./packages/observability/package.json
 COPY packages/queue/package.json ./packages/queue/package.json
 COPY packages/shared/package.json ./packages/shared/package.json
 COPY packages/storage/package.json ./packages/storage/package.json

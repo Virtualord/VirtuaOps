@@ -78,14 +78,18 @@ export interface AIWorkflowJob {
   runId: string;
   approvalId?: string;
   attempt?: number;
+  /** W3C traceparent propagated from the enqueueing request, if any. */
+  traceparent?: string;
 }
 
 export interface DocumentIngestionJob {
   organizationId: string;
   documentId: string;
+  traceparent?: string;
 }
 
 export interface NotificationJob {
   organizationId: string;
   notificationId: string;
+  traceparent?: string;
 }

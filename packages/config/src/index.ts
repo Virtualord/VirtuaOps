@@ -53,6 +53,9 @@ const envSchema = z
     AI_TIMEOUT_MS: z.coerce.number().int().min(1_000).max(180_000).default(60_000),
     AI_ENABLE_STREAMING: booleanFromString.default(true),
     AI_MAX_RETRIES: z.coerce.number().int().min(0).max(5).default(2),
+    AI_TOOL_MAX_ROUNDS: z.coerce.number().int().min(1).max(25).default(6),
+    AI_TOOL_MAX_CALLS: z.coerce.number().int().min(1).max(50).default(10),
+    AI_TOOL_TIMEOUT_MS: z.coerce.number().int().min(100).max(120_000).default(15_000),
     AI_LOG_PROMPTS: booleanFromString.default(false),
     NVIDIA_API_KEY: optionalString,
     NVIDIA_BASE_URL: z.url().default('https://integrate.api.nvidia.com/v1'),
@@ -82,7 +85,15 @@ const envSchema = z
       .default('info'),
     OTEL_ENABLED: booleanFromString.default(false),
     OTEL_SERVICE_NAME: z.string().default('virtuaops-api'),
+    OTEL_WORKER_SERVICE_NAME: z.string().default('virtuaops-worker'),
+    OTEL_SERVICE_VERSION: z.string().default('0.1.0'),
     OTEL_EXPORTER_OTLP_ENDPOINT: z.url().default('http://localhost:4318'),
+    OTEL_METRICS_EXPORT_INTERVAL_MS: z.coerce
+      .number()
+      .int()
+      .min(1_000)
+      .max(3_600_000)
+      .default(60_000),
   })
   .superRefine((env, ctx) => {
     if (env.AI_PROVIDER === 'nvidia' && !env.NVIDIA_API_KEY) {
