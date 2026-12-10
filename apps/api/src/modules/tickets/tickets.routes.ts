@@ -27,6 +27,7 @@ import { writeAudit } from '../../lib/audit';
 import { enqueueOutbox } from '../../lib/outbox';
 import { notify } from '../../lib/notifications';
 import { emitOrganizationEvent } from '../../realtime';
+import { currentTraceparent } from '@virtuaops/observability';
 
 export const ticketsRouter = Router({ mergeParams: true });
 
@@ -303,6 +304,7 @@ ticketsRouter.post(
             runId: run.id,
             ticketId: ticket.id,
             trigger: 'ticket.created',
+            traceparent: currentTraceparent(),
           },
         });
       }
@@ -807,7 +809,12 @@ ticketsRouter.post(
         type: 'ai.investigation.requested',
         aggregateType: 'AIRun',
         aggregateId: created.id,
-        payload: { runId: created.id, ticketId: ticket.id, trigger: 'manual' },
+        payload: {
+          runId: created.id,
+          ticketId: ticket.id,
+          trigger: 'manual',
+          traceparent: currentTraceparent(),
+        },
       });
       return created;
     });

@@ -92,7 +92,7 @@ function RunDetail({ run }: { run: AIRun }) {
             {progress}/5 stages
           </Badge>
           <span className="font-mono text-[10px] text-ink-tertiary">
-            {run.model.replace('nvidia/', '')}
+            {(run.model ?? 'unknown').replace('nvidia/', '')}
           </span>
         </div>
 

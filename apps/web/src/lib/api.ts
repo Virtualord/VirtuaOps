@@ -59,6 +59,21 @@ function readCookie(name: string): string | null {
   return null;
 }
 
+function randomHex(byteCount: number): string {
+  const bytes = new Uint8Array(byteCount);
+  crypto.getRandomValues(bytes);
+  return [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+/**
+ * Mints a fresh W3C traceparent per API call. Without a browser tracer
+ * provider this cannot join a distributed trace, but it lets the API start
+ * a properly parented server span per request instead of an unlinked one.
+ */
+export function newTraceparent(): string {
+  return `00-${randomHex(16)}-${randomHex(8)}-01`;
+}
+
 function buildUrl(path: string, query?: Query): string {
   const url = `${API_URL}${path.startsWith('/') ? path : `/${path}`}`;
   if (!query) return url;
@@ -83,7 +98,7 @@ export async function ensureCsrfToken(force = false): Promise<string> {
   csrfInFlight = (async () => {
     const response = await fetch(`${API_URL}/auth/csrf`, {
       credentials: 'include',
-      headers: { accept: 'application/json' },
+      headers: { accept: 'application/json', traceparent: newTraceparent() },
       cache: 'no-store',
     });
     if (!response.ok) {
@@ -113,6 +128,7 @@ async function refreshSession(): Promise<boolean> {
         headers: {
           accept: 'application/json',
           'x-csrf-token': token,
+          traceparent: newTraceparent(),
         },
       });
       if (!response.ok) return false;
@@ -140,7 +156,10 @@ async function parseResponse(response: Response): Promise<unknown> {
 
 async function perform<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const method = options.method ?? 'GET';
-  const headers: Record<string, string> = { accept: 'application/json' };
+  const headers: Record<string, string> = {
+    accept: 'application/json',
+    traceparent: newTraceparent(),
+  };
   const mutating = method !== 'GET';
 
   if (mutating) {

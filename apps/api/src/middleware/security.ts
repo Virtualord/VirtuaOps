@@ -25,8 +25,8 @@ export const corsMiddleware: RequestHandler = cors({
   },
   credentials: true,
   methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'x-csrf-token', 'x-request-id'],
-  exposedHeaders: ['x-request-id'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'x-csrf-token', 'x-request-id', 'traceparent'],
+  exposedHeaders: ['x-request-id', 'traceparent'],
   maxAge: 600,
 });
 

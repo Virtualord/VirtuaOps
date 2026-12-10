@@ -18,6 +18,7 @@ import { writeAudit } from '../../lib/audit';
 import { enqueueOutbox } from '../../lib/outbox';
 import { notify } from '../../lib/notifications';
 import { emitOrganizationEvent } from '../../realtime';
+import { currentTraceparent } from '@virtuaops/observability';
 
 export const approvalsRouter = Router({ mergeParams: true });
 
@@ -256,6 +257,7 @@ async function decideApproval(
         runId: approval.runId,
         ticketId: approval.ticketId,
         decision: nextStatus,
+        traceparent: currentTraceparent(),
       },
     });
 
