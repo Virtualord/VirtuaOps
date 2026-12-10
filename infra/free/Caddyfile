@@ -1,0 +1,31 @@
+# Caddy configuration for the single-VM free deployment.
+#
+# Caddy obtains and renews the TLS certificate automatically. Point the
+# DOMAIN in .env at this server's public IP before starting the stack.
+#
+# One origin is used for both the web app and the API:
+#   /api/*, /socket.io/*, /health/*, /docs*, /openapi.json -> API
+#   everything else                                        -> Next.js
+#
+# Keeping both on the same origin means the HttpOnly auth cookies and the
+# CSRF double-submit cookie work without cross-site cookie settings.
+
+{$DOMAIN} {
+	encode zstd gzip
+
+	@backend path /api/* /socket.io/* /health/* /docs* /openapi.json
+	handle @backend {
+		reverse_proxy api:4000
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
+
+	header {
+		-Server
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+	}
+}
