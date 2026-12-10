@@ -33,7 +33,8 @@
     "services:up": "bash scripts/dev-services.sh start",
     "services:down": "bash scripts/dev-services.sh stop",
     "services:status": "bash scripts/dev-services.sh status",
-    "prepare": "husky"
+    "prepare": "husky",
+    "test:e2e": "pnpm --filter @virtuaops/web test:e2e"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.3.0",

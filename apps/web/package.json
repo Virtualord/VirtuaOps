@@ -9,7 +9,8 @@
     "start": "next start --port 3000",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run --passWithNoTests",
-    "test:coverage": "vitest run --coverage --passWithNoTests"
+    "test:coverage": "vitest run --coverage --passWithNoTests",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@fontsource-variable/instrument-sans": "^5.3.0",
@@ -26,6 +27,7 @@
     "@radix-ui/react-tooltip": "^1.4.2",
     "@tanstack/react-query": "^5.108.5",
     "@virtuaops/config": "workspace:*",
+    "@virtuaops/observability": "workspace:*",
     "@virtuaops/shared": "workspace:*",
     "@virtuaops/validation": "workspace:*",
     "class-variance-authority": "^0.7.1",
@@ -43,6 +45,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",

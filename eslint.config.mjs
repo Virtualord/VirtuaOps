@@ -45,6 +45,8 @@ export default tseslint.config(
         process: 'readonly',
         console: 'readonly',
         Buffer: 'readonly',
+        // k6 runtime globals (scripts/load/*.k6.js)
+        __ENV: 'readonly',
       },
     },
     rules: {
