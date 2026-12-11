@@ -17,6 +17,7 @@
     "@virtuaops/ai": "workspace:*",
     "@virtuaops/config": "workspace:*",
     "@virtuaops/database": "workspace:*",
+    "@virtuaops/observability": "workspace:*",
     "@virtuaops/queue": "workspace:*",
     "@virtuaops/shared": "workspace:*",
     "@virtuaops/storage": "workspace:*",

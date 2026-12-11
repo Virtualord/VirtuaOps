@@ -16,10 +16,12 @@
     "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
+    "@opentelemetry/api": "^1.10.0",
     "@socket.io/redis-adapter": "^8.3.0",
     "@virtuaops/ai": "workspace:*",
     "@virtuaops/config": "workspace:*",
     "@virtuaops/database": "workspace:*",
+    "@virtuaops/observability": "workspace:*",
     "@virtuaops/queue": "workspace:*",
     "@virtuaops/shared": "workspace:*",
     "@virtuaops/storage": "workspace:*",

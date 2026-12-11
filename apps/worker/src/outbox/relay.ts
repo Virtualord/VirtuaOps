@@ -52,6 +52,7 @@ async function routeEvent(event: ClaimedEvent): Promise<void> {
           organizationId: event.organizationId,
           ticketId,
           runId,
+          traceparent: stringField(payload, 'traceparent'),
         },
         { jobId: `investigation-${runId}` },
       );
@@ -62,7 +63,11 @@ async function routeEvent(event: ClaimedEvent): Promise<void> {
       if (!event.organizationId) throw new Error('Ingestion event is missing its organization');
       await ingestionQueue.add(
         'ingest',
-        { organizationId: event.organizationId, documentId },
+        {
+          organizationId: event.organizationId,
+          documentId,
+          traceparent: stringField(payload, 'traceparent'),
+        },
         { jobId: `ingest-${documentId}` },
       );
       return;
@@ -81,6 +86,7 @@ async function routeEvent(event: ClaimedEvent): Promise<void> {
           ticketId,
           runId: stringField(payload, 'runId') ?? '',
           approvalId,
+          traceparent: stringField(payload, 'traceparent'),
         },
         { jobId: `approval-${approvalId}-${event.id}` },
       );
@@ -91,7 +97,11 @@ async function routeEvent(event: ClaimedEvent): Promise<void> {
       if (!event.organizationId) throw new Error('Notification event is missing its organization');
       await notificationQueue.add(
         'deliver',
-        { organizationId: event.organizationId, notificationId },
+        {
+          organizationId: event.organizationId,
+          notificationId,
+          traceparent: stringField(payload, 'traceparent'),
+        },
         { jobId: `notification-${notificationId}`, attempts: 2 },
       );
       return;

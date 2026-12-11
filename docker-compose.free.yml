@@ -1,0 +1,231 @@
+name: virtuaops-free
+
+# Zero-cost single-VM deployment for Oracle Cloud Always Free (or any
+# Docker-capable Linux host). Caddy terminates TLS and proxies one origin:
+#
+#   /api/*, /socket.io/*, /health/*, /docs*, /openapi.json -> API
+#   everything else                                        -> Next.js web
+#
+# Start from the repository root:
+#   cp infra/free/env.example .env
+#   # edit .env (DOMAIN, AUTH_SECRET, POSTGRES_PASSWORD)
+#   docker compose -f docker-compose.free.yml up -d --build
+#
+# This is a demo/portfolio deployment, not a production HA setup: one host,
+# one PostgreSQL instance and one Redis instance, with local-disk uploads.
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: '10m'
+    max-file: '3'
+
+x-app-environment: &app-environment
+  NODE_ENV: production
+  API_PORT: 4000
+  API_URL: 'https://${DOMAIN:?Set DOMAIN in .env}'
+  WEB_URL: 'https://${DOMAIN:?Set DOMAIN in .env}'
+  DATABASE_URL: 'postgresql://${POSTGRES_USER:-virtuaops}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-virtuaops}?schema=public'
+  DIRECT_DATABASE_URL: 'postgresql://${POSTGRES_USER:-virtuaops}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-virtuaops}?schema=public'
+  REDIS_URL: redis://redis:6379
+  QUEUE_DRIVER: bullmq
+  AUTH_SECRET: '${AUTH_SECRET:?Set AUTH_SECRET in .env}'
+  ACCESS_TOKEN_TTL: '${ACCESS_TOKEN_TTL:-15m}'
+  REFRESH_TOKEN_TTL_DAYS: '${REFRESH_TOKEN_TTL_DAYS:-30}'
+  COOKIE_DOMAIN: '${COOKIE_DOMAIN:-}'
+  COOKIE_SECURE: 'true'
+  AI_PROVIDER: '${AI_PROVIDER:-mock}'
+  AI_MODEL: '${AI_MODEL:-nvidia/nemotron-3-ultra-550b-a55b}'
+  AI_TEMPERATURE: '${AI_TEMPERATURE:-1}'
+  AI_MAX_TOKENS: '${AI_MAX_TOKENS:-4096}'
+  AI_TIMEOUT_MS: '${AI_TIMEOUT_MS:-60000}'
+  AI_ENABLE_STREAMING: '${AI_ENABLE_STREAMING:-true}'
+  AI_MAX_RETRIES: '${AI_MAX_RETRIES:-2}'
+  AI_TOOL_MAX_ROUNDS: '${AI_TOOL_MAX_ROUNDS:-6}'
+  AI_TOOL_MAX_CALLS: '${AI_TOOL_MAX_CALLS:-10}'
+  AI_TOOL_TIMEOUT_MS: '${AI_TOOL_TIMEOUT_MS:-15000}'
+  AI_LOG_PROMPTS: '${AI_LOG_PROMPTS:-false}'
+  NVIDIA_API_KEY: '${NVIDIA_API_KEY:-}'
+  NVIDIA_BASE_URL: '${NVIDIA_BASE_URL:-https://integrate.api.nvidia.com/v1}'
+  NVIDIA_MODEL: '${NVIDIA_MODEL:-nvidia/nemotron-3-ultra-550b-a55b}'
+  EMBEDDING_PROVIDER: '${EMBEDDING_PROVIDER:-local-hash}'
+  EMBEDDING_MODEL: '${EMBEDDING_MODEL:-nvidia/llama-3.2-nv-embedqa-1b-v2}'
+  EMBEDDING_DIMENSIONS: '${EMBEDDING_DIMENSIONS:-1536}'
+  EMBEDDING_BATCH_SIZE: '${EMBEDDING_BATCH_SIZE:-32}'
+  NVIDIA_EMBEDDING_BASE_URL: '${NVIDIA_EMBEDDING_BASE_URL:-https://integrate.api.nvidia.com/v1}'
+  NVIDIA_EMBEDDING_API_KEY: '${NVIDIA_EMBEDDING_API_KEY:-}'
+  STORAGE_DRIVER: local
+  STORAGE_LOCAL_DIR: /app/.data/uploads
+  LOG_LEVEL: '${LOG_LEVEL:-info}'
+  OTEL_ENABLED: '${OTEL_ENABLED:-false}'
+  OTEL_SERVICE_NAME: '${OTEL_SERVICE_NAME:-virtuaops-api}'
+  OTEL_WORKER_SERVICE_NAME: '${OTEL_WORKER_SERVICE_NAME:-virtuaops-worker}'
+  OTEL_SERVICE_VERSION: '${OTEL_SERVICE_VERSION:-0.1.0}'
+  OTEL_METRICS_EXPORT_INTERVAL_MS: '${OTEL_METRICS_EXPORT_INTERVAL_MS:-60000}'
+  OTEL_EXPORTER_OTLP_ENDPOINT: '${OTEL_EXPORTER_OTLP_ENDPOINT:-http://localhost:4318}'
+
+# One image contains the web build, API, worker, database tooling and MCP.
+# Every process selects its entrypoint with `command`, so the expensive
+# Next.js build happens once instead of once per service.
+x-build: &build
+  context: .
+  dockerfile: infra/docker/Dockerfile
+  target: runtime
+  args:
+    APP: web
+    NEXT_PUBLIC_API_URL: /api/v1
+    NEXT_PUBLIC_SOCKET_URL: 'https://${DOMAIN:?Set DOMAIN in .env}'
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    shm_size: 256mb
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-virtuaops}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-virtuaops}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-virtuaops} -d ${POSTGRES_DB:-virtuaops}']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    logging: *default-logging
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ['redis-server', '--appendonly', 'yes', '--save', '60', '1']
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    logging: *default-logging
+
+  migrate:
+    build: *build
+    image: virtuaops-free:latest
+    environment: *app-environment
+    command: ['pnpm', '--filter', '@virtuaops/database', 'db:deploy']
+    restart: 'no'
+    depends_on:
+      postgres:
+        condition: service_healthy
+    logging: *default-logging
+
+  api:
+    build: *build
+    image: virtuaops-free:latest
+    environment: *app-environment
+    command: ['pnpm', '--filter', '@virtuaops/api', 'start']
+    restart: unless-stopped
+    volumes:
+      - uploads:/app/.data/uploads
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:4000/health/ready').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    logging: *default-logging
+
+  worker:
+    build: *build
+    image: virtuaops-free:latest
+    environment: *app-environment
+    command: ['pnpm', '--filter', '@virtuaops/worker', 'start']
+    restart: unless-stopped
+    stop_grace_period: 30s
+    volumes:
+      - uploads:/app/.data/uploads
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    logging: *default-logging
+
+  web:
+    build: *build
+    image: virtuaops-free:latest
+    environment:
+      NODE_ENV: production
+      NEXT_PUBLIC_API_URL: /api/v1
+      NEXT_PUBLIC_SOCKET_URL: 'https://${DOMAIN:?Set DOMAIN in .env}'
+    command: ['pnpm', '--filter', '@virtuaops/web', 'start']
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3000/login').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    logging: *default-logging
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - '80:80'
+      - '443:443'
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN in .env}
+    volumes:
+      - ./infra/free/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+      web:
+        condition: service_healthy
+    logging: *default-logging
+
+  # Demo data only. Run explicitly with:
+  #   docker compose -f docker-compose.free.yml --profile tools run --rm seed
+  # Never run this against a real production database.
+  seed:
+    profiles: ['tools']
+    build: *build
+    image: virtuaops-free:latest
+    environment: *app-environment
+    command: ['pnpm', '--filter', '@virtuaops/database', 'db:seed']
+    restart: 'no'
+    volumes:
+      - uploads:/app/.data/uploads
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    logging: *default-logging
+
+volumes:
+  postgres-data:
+  redis-data:
+  uploads:
+  caddy-data:
+  caddy-config:

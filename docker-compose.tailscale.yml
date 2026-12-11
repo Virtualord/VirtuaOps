@@ -1,0 +1,20 @@
+# Tailscale Funnel overlay: expose Caddy to the local Tailscale daemon only.
+#
+# Tailscale terminates TLS and proxies https://<host>.<tailnet>.ts.net to
+# http://127.0.0.1:8080. No router ports are opened.
+#
+# Use after the home-server overlay:
+#
+#   docker compose \
+#     -f docker-compose.free.yml \
+#     -f docker-compose.home.yml \
+#     -f docker-compose.tailscale.yml \
+#     up -d --build
+#
+# Then run ./infra/free/tailscale-funnel.sh to connect the Funnel and update
+# DOMAIN in .env. See docs/deployment/tailscale-funnel.md.
+
+services:
+  caddy:
+    ports:
+      - '127.0.0.1:8080:80'

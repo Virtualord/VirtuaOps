@@ -6,6 +6,10 @@ All notable changes to VirtuaOps are documented here. The format follows [Keep a
 
 ### Added
 
+- Model-selected tool calling: NVIDIA and mock providers implement OpenAI-style `chatWithTools`; the worker runs a bounded tool loop (`AI_TOOL_MAX_ROUNDS`/`AI_TOOL_MAX_CALLS`, per-call timeouts) over registered tenant-scoped business tools (`get_order_details`, `get_shipment_status`, `search_knowledge`, plus approval-gated `propose_refund`/`propose_reshipment`). Arguments are Zod-validated, executions are backend-side and recorded in `ToolExecution` with idempotency keys; there is no SQL/shell/arbitrary-HTTP tool. Opt-in live NVIDIA tests (`RUN_LIVE_NVIDIA_TESTS=1`) passed 3/3 contract probes on 2026-12-10.
+- Durable LangGraph workflows: `PrismaCheckpointSaver` persists checkpoint tuples and pending writes to PostgreSQL (`AICheckpoint`), the graph pauses with `interrupt()` for approval and resumes on the same thread after the database approval is executed/rejected, and startup recovery resumes/restarts stale runs and resets stale approval claims.
+- OpenTelemetry tracing/metrics via `packages/observability` (Next.js instrumentation, Express spans/metrics, BullMQ job spans with traceparent propagation through outbox payloads, LangGraph/tool spans, NVIDIA model-call metrics), disabled unless `OTEL_ENABLED=true`.
+- Playwright e2e suite (login, organization switching, ticket creation with AI investigation, approval flow, knowledge upload, ticket resolution, INR display) and a k6 ticket-API load smoke script; both exercised against the local Docker stack.
 - pnpm monorepo with shared TypeScript, formatting, linting, commit hooks and CI.
 - Typed configuration package with environment validation.
 - PostgreSQL 17 + pgvector domain schema, migrations and realistic demo seed.
@@ -29,6 +33,9 @@ All notable changes to VirtuaOps are documented here. The format follows [Keep a
 
 ### Fixed
 
+- The NVIDIA retry helper no longer rewrites a final retryable HTTP failure (e.g. 429) into a generic `PROVIDER_UNAVAILABLE`; provider code/status are preserved.
+- Ticket and approval views no longer crash when a queued AI run has no model yet (`model.replace` on null).
+- API CORS now allows the WebFlow `traceparent` header so browser-originated tracing headers are not blocked by preflight.
 - Approval-threshold handling now uses the organization's configured decimal amount instead of a hard-coded minor-unit cap, so small refunds are not clamped and each demo workspace can set its own limit.
 - Database scripts now load the repository-root `.env`, so the documented `pnpm db:*` commands work from a clean checkout.
 - The outbox relay recovers claims left `PROCESSING` by a crashed worker instead of leaving them stuck indefinitely.
@@ -50,9 +57,8 @@ All notable changes to VirtuaOps are documented here. The format follows [Keep a
 
 ### Known limitations
 
-- Docker images and Compose have not been executed because Docker is unavailable in the development environment.
-- AWS is a documented target; no infrastructure code or deployed resources exist.
-- The LangGraph workflow persists checkpoints in `AICheckpoint` but does not use a LangGraph checkpointer or resume the graph after approval.
+- AWS is a documented target; no infrastructure code or deployed resources exist. Docker images and both Compose stacks have been built and exercised locally.
 - Payment, carrier and email providers are not connected; approved actions are internal demo executions with `externalSideEffect: false`.
-- OpenTelemetry, Playwright and k6 are not implemented yet.
-- There is no admin replay UI or automatic stale-run reaper.
+- OpenTelemetry exporters are wired but no collector, dashboard or alerting is deployed; browser-originated calls carry a minted traceparent rather than a full browser trace.
+- Live NVIDIA probes verify contract/connectivity only; there is no recorded evaluation set or quality benchmark.
+- There is no admin replay UI for failed runs/outbox events (startup recovery covers stale runs and approval claims).

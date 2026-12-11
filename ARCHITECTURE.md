@@ -191,8 +191,13 @@ Worker outbox relay ── ai-workflows job (idempotent job id)
         │
         ▼
 LangGraph ── load_ticket_context
-          ── retrieve_policy
-          ── analyze_ticket (Zod-validated triage object)
+          ── investigate_with_tools (bounded model-selected tool loop;
+             Zod-validated arguments; backend-executed tools)
+          ── await_approval (interrupt() when approval is required)
+        │
+        ▼
+PostgreSQL LangGraph checkpointer (AICheckpoint rows) persists state;
+the same thread resumes after the database approval is EXECUTED/REJECTED
         │
         ▼
 Transaction: ticket state · internal AI message · run/checkpoints
@@ -209,9 +214,9 @@ Transaction: ticket state · internal AI message · run/checkpoints
                          APPROVED → EXECUTING → EXECUTED | FAILED
 ```
 
-- **Checkpoints** are compact JSON summaries written to `AICheckpoint` after each graph node. `AIRun.currentStep` mirrors the latest node. They are VirtuaOps' own audit trail, not a LangGraph checkpointer; the graph is not resumed from them.
-- **Approval execution** runs outside the graph. A human decision inserts an outbox event; the worker claims the approval with a conditional status update and records an internal demo execution, message, `ToolExecution`, audit row and notification in one transaction.
-- **Model boundary:** the provider receives a server-assembled `TriageContext` and must return the strict `triageResultSchema` object. There is no general model-selected tool loop. Invalid output is rejected after bounded correction attempts and never executed.
+- **Checkpoints** serve two purposes in the same `AICheckpoint` table: compact per-node JSON summaries (the audit trail, mirrored by `AIRun.currentStep`) and full LangGraph checkpoint tuples written by `PrismaCheckpointSaver`, a custom `BaseCheckpointSaver` over PostgreSQL. Pending writes are stored in dedicated rows because LangGraph may write them before the checkpoint they belong to. The graph pauses via `interrupt()` and resumes with `Command({ resume })` on the same stable `threadId` once the database approval reaches `EXECUTED` or `REJECTED`; completed threads replay nothing.
+- **Approval execution** still runs outside the graph. A human decision inserts an outbox event; the worker claims the approval, records an internal demo execution, message, `ToolExecution`, audit row and notification in one transaction, then resumes the paused graph. Startup recovery (`workflows/recovery.ts`) resumes decided-but-not-resumed runs, restarts stale `RUNNING`/`QUEUED` runs, and resets stale `EXECUTING` approvals. Database approvals are the source of truth for resume decisions.
+- **Model boundary:** the provider may select registered read tools (`get_order_details`, `get_shipment_status`, `search_knowledge`) inside a bounded loop (`AI_TOOL_MAX_ROUNDS`, `AI_TOOL_MAX_CALLS`, per-call timeouts). Every argument is Zod-validated, every execution is backend-side, tenant-scoped and recorded in `ToolExecution`; sensitive `propose_*` tools only record a `PROPOSED` result and never execute. There is no SQL, shell or arbitrary HTTP tool. The final answer must satisfy the strict `triageResultSchema`; invalid output is rejected after bounded correction attempts and never executed.
 - **Prompt injection:** knowledge text is evidence, not instruction. The prompt labels retrieved and customer content as untrusted data and prohibits following embedded instructions.
 - **Privacy:** audit rows store action summaries, decisions, source IDs and metrics—not hidden reasoning traces, full prompts, or provider payloads. Prompt logging is not wired to storage.
 
@@ -257,7 +262,7 @@ See [docs/api/mcp.md](./docs/api/mcp.md) for configuration, tools and client exa
 - Durable business state is the primary audit surface: `AIRun`, `AICheckpoint`, `ToolExecution`, `Approval`, `AuditLog` and `OutboxEvent` expose what happened without storing hidden reasoning.
 - Queue depth, failures and retries can be inspected in Redis/BullMQ; there is no metrics dashboard or alerting implementation yet.
 - Health endpoints: `/health/live` (process), `/health/ready` (database + Redis), `/health/version`.
-- OpenTelemetry is **not wired**. `OTEL_ENABLED`, `OTEL_SERVICE_NAME` and `OTEL_EXPORTER_OTLP_ENDPOINT` are reserved configuration only.
+- OpenTelemetry tracing and metrics are wired through `packages/observability` when `OTEL_ENABLED=true`: Next.js server instrumentation, an Express request span + duration/error metrics, BullMQ job spans with W3C traceparent propagation from API outbox payloads into workers, LangGraph/tool spans, and NVIDIA model-call spans with latency/error metrics (`virtuaops_model_call_duration_ms`, `virtuaops_tool_calls_total`, queue and AI-run histograms). Without an OTLP collector the exporters simply fail silently in the background; no dashboard or alerting is included.
 
 ## 12. Deployment
 
@@ -266,7 +271,7 @@ Docker Compose runs web, api, worker, MCP, PostgreSQL (pgvector image) and Redis
 ## 13. Known boundaries
 
 - The AI provider is configured for NVIDIA Nemotron through an OpenAI-compatible API. Hosted inference requires an API key and network access; automated tests use the deterministic mock.
-- The workflow records durable checkpoints in `AICheckpoint` and uses LangGraph for orchestration, but does not configure a LangGraph checkpointer or resume a graph from a checkpoint. Approval execution is a separate durable step.
+- Approval execution itself remains a separate durable step (internal demo execution), but the investigation graph now pauses and resumes around it via the PostgreSQL checkpointer described above.
 - PostgreSQL RLS is documented and can be layered in; application-level scoping is the primary enforced boundary in the current implementation.
-- AWS assets are documented targets, not deployed environments. Docker images and Compose have not been executed in the development environment because Docker is unavailable.
+- AWS assets are documented targets, not deployed environments. Docker images and both Compose stacks (dev and free/home) have been built and exercised locally, including migrations, seed, health checks, Playwright e2e and the MCP health endpoint.
 - Payment, carrier and email integrations are not connected. Approved actions are recorded as internal demo executions with `externalSideEffect: false`.

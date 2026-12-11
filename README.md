@@ -198,7 +198,7 @@ pnpm test
 pnpm build
 ```
 
-Docker Compose assets live in [docker-compose.yml](./docker-compose.yml) and [infra/docker](./infra/docker). They are provided for a reproducible local stack; this repository does not create or deploy cloud resources.
+Docker Compose assets live in [docker-compose.yml](./docker-compose.yml) and [infra/docker](./infra/docker). They are provided for a reproducible local stack; this repository does not create or deploy cloud resources. For a zero-cost whole-stack deployment, see [Free single-VM deployment](./docs/deployment/free-vps.md). To run the same stack from a home server without opening router ports, see [Home server + Cloudflare Tunnel](./docs/deployment/home-server-cloudflare.md). If you do not own a domain, see [Home server + Tailscale Funnel](./docs/deployment/tailscale-funnel.md).
 
 ## Security posture
 

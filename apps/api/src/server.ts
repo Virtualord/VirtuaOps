@@ -4,8 +4,11 @@ import { createApp } from './app';
 import { env } from './config';
 import { logger } from './logger';
 import { initRealtime } from './realtime';
+import { initObservability } from '@virtuaops/observability';
+import { observabilityConfig } from './middleware/observability';
 
 async function main(): Promise<void> {
+  const observability = initObservability(observabilityConfig());
   const app = createApp();
   const httpServer = createServer(app);
   const realtime = initRealtime(httpServer);
@@ -49,6 +52,7 @@ async function main(): Promise<void> {
         httpServer.closeIdleConnections();
       });
       await prisma.$disconnect();
+      await observability.shutdown().catch(() => undefined);
       clearTimeout(forceExit);
       process.exit(0);
     } catch (error) {

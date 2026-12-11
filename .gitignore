@@ -25,6 +25,7 @@ secrets/
 .data/
 tmp/
 *.log
+backups/
 
 # Editor and OS
 .DS_Store
@@ -41,3 +42,6 @@ skills-lock.json
 # Generated
 packages/database/src/generated/
 apps/web/public/screenshots/
+
+apps/web/e2e/.auth/
+apps/web/test-results/

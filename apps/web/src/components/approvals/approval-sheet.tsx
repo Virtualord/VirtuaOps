@@ -448,7 +448,9 @@ function ApprovalDetail({ approval, canDecide }: { approval: Approval; canDecide
               </Link>
             </div>
             <div className="mt-2 flex flex-wrap items-center gap-2 text-[10.5px] text-ink-tertiary">
-              <span className="font-mono">{approval.run.model.replace('nvidia/', '')}</span>
+              <span className="font-mono">
+                {(approval.run.model ?? 'unknown').replace('nvidia/', '')}
+              </span>
               <span aria-hidden="true">·</span>
               <span>Step {approval.run.currentStep ?? '—'}</span>
               {approval.run.completedAt ? (

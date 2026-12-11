@@ -7,10 +7,13 @@ import {
 } from '../triage';
 import type {
   AIProvider,
+  ChatWithToolsRequest,
+  ChatWithToolsResult,
   GenerateObjectRequest,
   GenerateObjectResult,
   GenerateTextRequest,
   GenerateTextResult,
+  ToolCall,
 } from '../types';
 import { ProviderError } from '../types';
 
@@ -170,6 +173,11 @@ function buildTriageResult(context: TriageContext): TriageResult {
   });
 }
 
+export interface MockToolScriptStep {
+  name: string;
+  arguments: Record<string, unknown>;
+}
+
 /**
  * Deterministic provider for development, CI and demos. It exercises the full
  * provider contract but never claims semantic model quality. Output is derived
@@ -178,9 +186,97 @@ function buildTriageResult(context: TriageContext): TriageResult {
 export class MockAIProvider implements AIProvider {
   readonly name = 'mock' as const;
   readonly model: string;
+  private readonly toolScript: MockToolScriptStep[];
 
-  constructor(model = 'mock/nemotron-deterministic-v1') {
+  constructor(model = 'mock/nemotron-deterministic-v1', toolScript: MockToolScriptStep[] = []) {
     this.model = model;
+    this.toolScript = toolScript;
+  }
+
+  /**
+   * Deterministic tool selection for the triage workflow. The mock requests
+   * each offered read tool at most once, in a fixed order, then answers with
+   * the same JSON triage contract built from the structured tool results in
+   * the conversation. An explicit constructor script overrides this order.
+   */
+  async chatWithTools(request: ChatWithToolsRequest): Promise<ChatWithToolsResult> {
+    const startedAt = performance.now();
+    const serialized = request.messages.map((message) =>
+      message.role === 'assistant' ? (message.toolCalls ?? []) : [],
+    );
+    const priorCalls = serialized.flat();
+    const toolResults = new Map<string, unknown>();
+    for (const message of request.messages) {
+      if (message.role !== 'tool') continue;
+      try {
+        toolResults.set(message.name, JSON.parse(message.content) as unknown);
+      } catch {
+        toolResults.set(message.name, message.content);
+      }
+    }
+    const offered = new Set(request.tools.map((tool) => tool.name));
+    const calledNames = new Set(priorCalls.map((call) => call.name));
+    const nextCall = (name: string, args: Record<string, unknown>): ChatWithToolsResult => ({
+      content: null,
+      toolCalls: [
+        { id: `mock-call-${priorCalls.length + 1}`, name, arguments: args } satisfies ToolCall,
+      ],
+      usage: estimateUsage('system', 'prompt', name),
+      latencyMs: Math.max(1, Math.round(performance.now() - startedAt)),
+      finishReason: 'tool_calls',
+    });
+
+    const scripted = this.toolScript[priorCalls.length];
+    if (scripted && offered.has(scripted.name) && !calledNames.has(scripted.name)) {
+      return nextCall(scripted.name, scripted.arguments);
+    }
+
+    const context = request.context;
+    if (!isTriageContext(context)) {
+      throw new ProviderError(
+        'AI_NOT_CONFIGURED',
+        'The mock tool provider requires structured ticket context or an explicit tool script',
+      );
+    }
+
+    if (
+      offered.has('get_order_details') &&
+      context.order &&
+      !calledNames.has('get_order_details')
+    ) {
+      return nextCall('get_order_details', { orderNumber: context.order.orderNumber });
+    }
+    if (
+      offered.has('get_shipment_status') &&
+      context.shipment &&
+      !calledNames.has('get_shipment_status')
+    ) {
+      return nextCall(
+        'get_shipment_status',
+        context.order ? { orderNumber: context.order.orderNumber } : {},
+      );
+    }
+    if (offered.has('search_knowledge') && !calledNames.has('search_knowledge')) {
+      return nextCall('search_knowledge', {
+        query: `${context.ticket.subject} ${context.ticket.category.replaceAll('_', ' ')}`,
+        limit: 5,
+      });
+    }
+
+    const knowledgeResult = toolResults.get('search_knowledge') as
+      { results?: TriageContext['knowledge'] } | undefined;
+    const enriched: TriageContext = {
+      ...context,
+      knowledge: knowledgeResult?.results ?? context.knowledge,
+    };
+    const result = buildTriageResult(enriched);
+    return {
+      content: JSON.stringify(result),
+      toolCalls: [],
+      usage: estimateUsage('system', 'prompt', JSON.stringify(result)),
+      latencyMs: Math.max(1, Math.round(performance.now() - startedAt)),
+      finishReason: 'stop',
+    };
   }
 
   async generateObject<T>(request: GenerateObjectRequest<T>): Promise<GenerateObjectResult<T>> {

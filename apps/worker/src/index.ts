@@ -1,16 +1,25 @@
 import { prisma } from '@virtuaops/database';
-import { env } from './config';
+import { env, observabilityConfig } from './config';
+import { initObservability } from '@virtuaops/observability';
 import { logger } from './logger';
 import { startConsumers } from './consumers';
 import { startOutboxRelay } from './outbox/relay';
 import { closeQueues } from './queues';
 import { closeRealtime } from './realtime';
+import { recoverInterruptedWork } from './workflows/recovery';
 
 async function main(): Promise<void> {
+  const observability = initObservability(observabilityConfig);
   await prisma.$queryRaw`SELECT 1`;
 
   const consumers = startConsumers();
   const relay = startOutboxRelay();
+
+  // Resume graph threads paused for approvals that already decided, restart
+  // runs abandoned by a crashed worker, and unstick stale approval claims.
+  void recoverInterruptedWork().catch((error) => {
+    logger.warn({ err: error }, 'startup recovery failed; periodic retries remain available');
+  });
 
   logger.info(
     {
@@ -40,6 +49,7 @@ async function main(): Promise<void> {
       await closeQueues();
       await closeRealtime();
       await prisma.$disconnect();
+      await observability.shutdown().catch(() => undefined);
       clearTimeout(forceExit);
       process.exit(0);
     } catch (error) {

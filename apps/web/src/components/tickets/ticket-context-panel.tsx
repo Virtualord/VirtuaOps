@@ -247,7 +247,7 @@ export function TicketContextPanel({ ticket }: { ticket: TicketDetail }) {
               <div>
                 <dt className="text-ink-tertiary">Model</dt>
                 <dd className="mt-0.5 truncate font-mono text-[9.5px] text-ink">
-                  {latestRun.model.replace('nvidia/', '')}
+                  {(latestRun.model ?? 'unknown').replace('nvidia/', '')}
                 </dd>
               </div>
               <div>

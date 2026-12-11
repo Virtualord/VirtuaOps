@@ -1,0 +1,54 @@
+# Home-server overlay: run the free stack behind Cloudflare Tunnel.
+#
+# Use it together with the base file (the overlay alone is not a full stack):
+#
+#   docker compose -f docker-compose.free.yml -f docker-compose.home.yml up -d --build
+#
+# What changes:
+#   - Caddy no longer publishes ports 80/443. It serves plain HTTP on the
+#     private Compose network; Cloudflare terminates TLS at its edge.
+#   - cloudflared makes only outbound connections to Cloudflare, so the router
+#     needs no port forwarding and the host can be behind CGNAT.
+#   - A single public hostname routes to `http://caddy:80`; Caddy keeps
+#     /api, /socket.io, /health, /docs and /openapi.json on the API service.
+#
+# Requirements:
+#   - Docker Compose v2.24+ for the !reset / !override tags.
+#   - DOMAIN in .env must equal the Cloudflare public hostname.
+#   - CLOUDFLARE_TUNNEL_TOKEN in .env, copied from the tunnel dashboard.
+#
+# See docs/deployment/home-server-cloudflare.md for the full runbook.
+
+name: virtuaops-free
+
+services:
+  caddy:
+    # The base file publishes 80/443 for a public VM. A tunnel deployment must
+    # not listen on those ports at all.
+    ports: !reset []
+    volumes: !override
+      - ./infra/free/Caddyfile.tunnel:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command:
+      - tunnel
+      - --no-autoupdate
+      - run
+      - --token
+      - '${CLOUDFLARE_TUNNEL_TOKEN:?Set CLOUDFLARE_TUNNEL_TOKEN in .env}'
+    depends_on:
+      caddy:
+        condition: service_started
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
+
+volumes:
+  caddy-data:
+  caddy-config:

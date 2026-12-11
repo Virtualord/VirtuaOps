@@ -20,6 +20,20 @@ export const aiProviderConfig = {
   maxTokens: env.AI_MAX_TOKENS,
 };
 
+export const observabilityConfig = {
+  enabled: env.OTEL_ENABLED,
+  serviceName: env.OTEL_WORKER_SERVICE_NAME,
+  serviceVersion: env.OTEL_SERVICE_VERSION,
+  exporterEndpoint: env.OTEL_EXPORTER_OTLP_ENDPOINT,
+  metricsExportIntervalMs: env.OTEL_METRICS_EXPORT_INTERVAL_MS,
+};
+
+export const toolLoopConfig = {
+  maxRounds: env.AI_TOOL_MAX_ROUNDS,
+  maxToolCalls: env.AI_TOOL_MAX_CALLS,
+  toolTimeoutMs: env.AI_TOOL_TIMEOUT_MS,
+};
+
 export const embeddingConfig = {
   provider: env.EMBEDDING_PROVIDER,
   model: env.EMBEDDING_PROVIDER === 'nvidia' ? env.EMBEDDING_MODEL : 'local-hash-v1',

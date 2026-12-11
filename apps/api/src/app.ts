@@ -2,11 +2,12 @@ import { randomUUID } from 'node:crypto';
 import express from 'express';
 import cookieParser from 'cookie-parser';
 import pinoHttp from 'pino-http';
-import { isProduction, isTest } from './config';
+import { env, isProduction, isTest } from './config';
 import { logger } from './logger';
 import { corsMiddleware, globalRateLimit, securityHeaders } from './middleware/security';
 import { csrfProtection } from './middleware/csrf';
 import { errorHandler, notFoundHandler } from './middleware/error-handler';
+import { observabilityMiddleware } from './middleware/observability';
 import { healthRouter } from './modules/meta/health.routes';
 import { apiRouter } from './routes';
 import { openApiDocument } from './openapi';
@@ -60,6 +61,7 @@ export function createApp(): express.Express {
     }),
   );
 
+  app.use(observabilityMiddleware(env.OTEL_SERVICE_NAME));
   app.use(securityHeaders);
   app.use(corsMiddleware);
 

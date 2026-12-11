@@ -1,0 +1,34 @@
+# Plain-HTTP edge for a home server behind Cloudflare Tunnel.
+#
+# Cloudflare terminates TLS at its edge and cloudflared connects to this Caddy
+# instance over the private Compose network. Do not publish Caddy's ports.
+#
+# The public hostname is routed by Cloudflare to `http://caddy:80`; Caddy still
+# keeps web and API on one origin so the auth and CSRF cookies stay first-party.
+
+:80 {
+	encode zstd gzip
+
+	@backend path /api/* /socket.io/* /health/* /docs* /openapi.json
+	handle @backend {
+		reverse_proxy api:4000 {
+			# Cloudflare already served the browser over HTTPS. Tell Next.js
+			# and Express the original scheme so absolute URLs and secure
+			# cookies stay correct behind the tunnel.
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	handle {
+		reverse_proxy web:3000 {
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	header {
+		-Server
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+	}
+}
