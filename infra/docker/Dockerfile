@@ -39,8 +39,10 @@ COPY packages/validation/package.json ./packages/validation/package.json
 RUN pnpm install --frozen-lockfile
 
 FROM deps AS build
-ARG NEXT_PUBLIC_API_URL=http://localhost:4000/api/v1
-ARG NEXT_PUBLIC_SOCKET_URL=http://localhost:4000
+# Defaults are same-origin relative URLs (single-container deployments behind
+# a reverse proxy, e.g. Render). Compose files pass explicit absolute URLs.
+ARG NEXT_PUBLIC_API_URL=/api/v1
+ARG NEXT_PUBLIC_SOCKET_URL=/
 ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL} \
     NEXT_PUBLIC_SOCKET_URL=${NEXT_PUBLIC_SOCKET_URL}
 COPY . .
@@ -56,3 +58,18 @@ RUN mkdir -p /app/.data/uploads /app/.data/private /app/node_modules/.cache \
 USER node
 EXPOSE 3000 4000 4100
 CMD ["sh", "-c", "pnpm --filter @virtuaops/${VIRTUAOPS_APP} start"]
+
+# All-in-one single-container deployment (Render free tier): migrations +
+# api + worker + web behind Caddy on $PORT. This is the default final stage
+# for plain `docker build`; Compose services above pin `target: runtime`.
+FROM runtime AS render
+USER root
+COPY --from=caddy:2-alpine /usr/bin/caddy /usr/local/bin/caddy
+COPY infra/render/Caddyfile /etc/caddy/Caddyfile
+COPY infra/render/entrypoint.sh /usr/local/bin/virtuaops-entrypoint.sh
+RUN chmod +x /usr/local/bin/virtuaops-entrypoint.sh
+USER node
+ENV XDG_DATA_HOME=/app/.data/caddy \
+    XDG_CONFIG_HOME=/app/.data/caddy/config
+EXPOSE 10000
+CMD ["/usr/local/bin/virtuaops-entrypoint.sh"]

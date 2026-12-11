@@ -1,0 +1,42 @@
+# Render Blueprint — VirtuaOps all-in-one on the free web-service plan.
+#
+# One Docker web service runs migrations + API + worker + web behind Caddy
+# on $PORT (see infra/render/). Postgres and Redis are external free tiers
+# (Neon + Upstash) because Render's free Postgres expires after 30 days and
+# its free Key Value is memory-only. See docs/deployment/render-free.md.
+services:
+  - type: web
+    name: virtuaops
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./infra/docker/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health/ready
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false # Neon pooled connection string — prompted at Blueprint creation
+      - key: REDIS_URL
+        sync: false # Upstash rediss:// connection string — prompted at Blueprint creation
+      - key: AUTH_SECRET
+        generateValue: true
+      - key: COOKIE_SECURE
+        value: 'true'
+      - key: WEB_URL
+        fromService:
+          name: virtuaops
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: API_URL
+        fromService:
+          name: virtuaops
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: AI_PROVIDER
+        value: mock
+      - key: STORAGE_DRIVER
+        value: local
+      - key: OTEL_ENABLED
+        value: 'false'

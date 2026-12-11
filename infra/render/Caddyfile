@@ -1,0 +1,31 @@
+# Plain-HTTP edge for the single-container Render deployment.
+#
+# Render terminates TLS at its edge and forwards HTTP to this container on
+# $PORT (default 10000). Caddy keeps web and API on one origin so auth/CSRF
+# cookies stay first-party, exactly like the home-server tunnel setup.
+# The web build bakes relative NEXT_PUBLIC URLs (/api/v1, /), so this one
+# origin works regardless of the assigned *.onrender.com hostname.
+
+:{$PORT:10000} {
+	encode zstd gzip
+
+	@backend path /api/* /socket.io/* /health/* /docs* /openapi.json
+	handle @backend {
+		reverse_proxy 127.0.0.1:4000 {
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	handle {
+		reverse_proxy 127.0.0.1:3000 {
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	header {
+		-Server
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+	}
+}
