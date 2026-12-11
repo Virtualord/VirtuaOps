@@ -2,6 +2,12 @@ packages:
   - apps/*
   - packages/*
 
+# ws <8.23.0 is vulnerable to GHSA-37g9-w4hg-h9qr (unbounded automatic pong
+# responses). Transitive via socket.io-client/engine.io-client, so pin it
+# centrally until upstream ranges move.
+overrides:
+  ws: '>=8.23.0'
+
 allowBuilds:
   '@prisma/client': true
   '@prisma/engines': true
