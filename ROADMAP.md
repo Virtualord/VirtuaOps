@@ -96,7 +96,7 @@ Verified means exercised in this environment: API integration tests with Postgre
 - [~] AWS ECS deployment docs — topology documented, no infrastructure code or deployment
 - [~] Accessibility and visual QA — keyboard paths and reduced motion implemented; no formal audit artifact
 - [x] Changelog
-- [ ] Release tag
+- [x] Release tag (v0.1.0)
 
 ## Phase 11 — India-first localization
 

@@ -4,6 +4,8 @@ All notable changes to VirtuaOps are documented here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-11
+
 ### Added
 
 - Model-selected tool calling: NVIDIA and mock providers implement OpenAI-style `chatWithTools`; the worker runs a bounded tool loop (`AI_TOOL_MAX_ROUNDS`/`AI_TOOL_MAX_CALLS`, per-call timeouts) over registered tenant-scoped business tools (`get_order_details`, `get_shipment_status`, `search_knowledge`, plus approval-gated `propose_refund`/`propose_reshipment`). Arguments are Zod-validated, executions are backend-side and recorded in `ToolExecution` with idempotency keys; there is no SQL/shell/arbitrary-HTTP tool. Opt-in live NVIDIA tests (`RUN_LIVE_NVIDIA_TESTS=1`) passed 3/3 contract probes on 2026-12-10.
